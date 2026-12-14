@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="relluma_accent">#F5B700</color>
+    <color name="relluma_navy">#0E1729</color>
+    <color name="relluma_bg">#F7FAF9</color>
+
+    <style name="Theme.Relluma" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/relluma_navy</item>
+        <item name="android:colorAccent">@color/relluma_accent</item>
+        <item name="android:colorPrimary">@color/relluma_accent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.Relluma.Translucent" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:colorAccent">@color/relluma_accent</item>
+    </style>
+</resources>

@@ -1,0 +1,200 @@
+package com.mmstudio.relluma.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null, 3) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE $T (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                url TEXT,
+                norm_url TEXT,
+                title TEXT,
+                description TEXT,
+                thumbnail TEXT,
+                local_path TEXT,
+                source TEXT NOT NULL,
+                note TEXT,
+                tags TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL,
+                saved_at INTEGER NOT NULL,
+                added_at INTEGER NOT NULL,
+                reminder_at INTEGER,
+                preview_state INTEGER NOT NULL DEFAULT 0,
+                origin TEXT NOT NULL,
+                raw_text TEXT,
+                title_by_user INTEGER NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_items_norm ON $T(norm_url)")
+        db.execSQL("CREATE INDEX idx_items_saved ON $T(saved_at)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            // v2 has much better Instagram/Facebook previews: retry every link that has no picture yet.
+            db.execSQL("UPDATE $T SET preview_state=${Item.PREVIEW_PENDING} WHERE url IS NOT NULL AND (preview_state=${Item.PREVIEW_FAILED} OR thumbnail IS NULL)")
+            db.execSQL("UPDATE $T SET preview_state=${Item.PREVIEW_PENDING}, thumbnail=NULL WHERE url IS NOT NULL AND source IN ('INSTAGRAM','FACEBOOK','TIKTOK','X','LINKEDIN') AND (thumbnail IS NULL OR thumbnail NOT LIKE '/%')")
+        }
+        if (oldVersion < 3) upgradeTo3(db)
+    }
+
+    private fun upgradeTo3(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE $T ADD COLUMN title_by_user INTEGER NOT NULL DEFAULT 0")
+        // Remove titles that came from error/login pages and fetch those previews again.
+        val list = Item.JUNK_TITLES.joinToString(",") { "'" + it.replace("'", "''") + "'" }
+        db.execSQL("UPDATE $T SET title=NULL, preview_state=${Item.PREVIEW_PENDING} WHERE url IS NOT NULL AND LOWER(TRIM(title)) IN ($list)")
+    }
+
+    fun all(): List<Item> =
+        readableDatabase.rawQuery("SELECT * FROM $T", null).use { c ->
+            val out = ArrayList<Item>(c.count)
+            while (c.moveToNext()) out.add(c.toItem())
+            out
+        }
+
+    fun get(id: Long): Item? =
+        readableDatabase.rawQuery("SELECT * FROM $T WHERE id=?", arrayOf(id.toString())).use { c ->
+            if (c.moveToFirst()) c.toItem() else null
+        }
+
+    fun insert(item: Item): Long = writableDatabase.insert(T, null, item.toValues())
+
+    fun insertAll(items: List<Item>): Int {
+        if (items.isEmpty()) return 0
+        val db = writableDatabase
+        var n = 0
+        db.beginTransaction()
+        try {
+            for (i in items) if (db.insert(T, null, i.toValues()) != -1L) n++
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return n
+    }
+
+    fun update(item: Item) {
+        writableDatabase.update(T, item.toValues(), "id=?", arrayOf(item.id.toString()))
+    }
+
+    fun updateAll(items: List<Item>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (i in items) db.update(T, i.toValues(), "id=?", arrayOf(i.id.toString()))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun delete(ids: Collection<Long>) {
+        ids.chunked(500).forEach { chunk ->
+            val ph = chunk.joinToString(",") { "?" }
+            writableDatabase.delete(T, "id IN ($ph)", chunk.map { it.toString() }.toTypedArray())
+        }
+    }
+
+    fun deleteEverything() {
+        writableDatabase.delete(T, null, null)
+    }
+
+    /**
+     * True if an item with the same link (or, for notes and files, the same message text)
+     * was saved within [windowMs] of [time].
+     */
+    fun existsNear(normUrl: String?, rawText: String?, time: Long, windowMs: Long = 0): Boolean {
+        val from = (time - windowMs).toString()
+        val to = (time + windowMs).toString()
+        val cursor = when {
+            normUrl != null -> readableDatabase.rawQuery(
+                "SELECT 1 FROM $T WHERE norm_url=? AND saved_at BETWEEN ? AND ? LIMIT 1",
+                arrayOf(normUrl, from, to)
+            )
+            rawText != null -> readableDatabase.rawQuery(
+                "SELECT 1 FROM $T WHERE url IS NULL AND raw_text=? AND saved_at BETWEEN ? AND ? LIMIT 1",
+                arrayOf(rawText, from, to)
+            )
+            else -> return false
+        }
+        return cursor.use { it.moveToFirst() }
+    }
+
+    fun pendingPreviews(): List<Item> =
+        readableDatabase.rawQuery(
+            "SELECT * FROM $T WHERE preview_state=${Item.PREVIEW_PENDING} AND url IS NOT NULL ORDER BY saved_at DESC",
+            null
+        ).use { c ->
+            val out = ArrayList<Item>()
+            while (c.moveToNext()) out.add(c.toItem())
+            out
+        }
+
+    fun resetFailedPreviews(): Int {
+        val v = ContentValues().apply { put("preview_state", Item.PREVIEW_PENDING) }
+        return writableDatabase.update(T, v, "preview_state=?", arrayOf(Item.PREVIEW_FAILED.toString()))
+    }
+
+    private fun Item.toValues() = ContentValues().apply {
+        put("url", url)
+        put("norm_url", normUrl)
+        put("title", title)
+        put("description", description)
+        put("thumbnail", thumbnail)
+        put("local_path", localPath)
+        put("source", source.name)
+        put("note", note)
+        put("tags", tags.joinToString(","))
+        put("status", status.name)
+        put("saved_at", savedAt)
+        put("added_at", addedAt)
+        if (reminderAt != null) put("reminder_at", reminderAt) else putNull("reminder_at")
+        put("preview_state", previewState)
+        put("origin", origin)
+        put("raw_text", rawText)
+        put("title_by_user", if (titleByUser) 1 else 0)
+    }
+
+    private fun Cursor.str(name: String): String? {
+        val i = getColumnIndexOrThrow(name)
+        return if (isNull(i)) null else getString(i)
+    }
+
+    private fun Cursor.lng(name: String): Long? {
+        val i = getColumnIndexOrThrow(name)
+        return if (isNull(i)) null else getLong(i)
+    }
+
+    private fun Cursor.toItem() = Item(
+        id = lng("id") ?: 0L,
+        url = str("url"),
+        normUrl = str("norm_url"),
+        title = str("title"),
+        description = str("description"),
+        thumbnail = str("thumbnail"),
+        localPath = str("local_path"),
+        source = runCatching { Source.valueOf(str("source")!!) }.getOrDefault(Source.WEB),
+        note = str("note"),
+        tags = str("tags").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() },
+        status = runCatching { Status.valueOf(str("status")!!) }.getOrDefault(Status.NONE),
+        savedAt = lng("saved_at") ?: 0L,
+        addedAt = lng("added_at") ?: 0L,
+        reminderAt = lng("reminder_at"),
+        previewState = (lng("preview_state") ?: 0L).toInt(),
+        origin = str("origin") ?: Item.ORIGIN_IMPORT,
+        rawText = str("raw_text"),
+        titleByUser = (lng("title_by_user") ?: 0L) == 1L,
+    )
+
+    private companion object {
+        const val T = "items"
+    }
+}

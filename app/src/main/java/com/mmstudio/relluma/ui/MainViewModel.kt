@@ -1,0 +1,409 @@
+package com.mmstudio.relluma.ui
+
+import android.app.Application
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.mmstudio.relluma.RellumaApp
+import com.mmstudio.relluma.data.AppTheme
+import com.mmstudio.relluma.data.Item
+import com.mmstudio.relluma.data.ThemeMode
+import com.mmstudio.relluma.data.Prefs
+import com.mmstudio.relluma.data.Repository
+import com.mmstudio.relluma.data.SortMode
+import com.mmstudio.relluma.data.Source
+import com.mmstudio.relluma.data.Status
+import com.mmstudio.relluma.data.ViewMode
+import com.mmstudio.relluma.importer.ImportManager
+import com.mmstudio.relluma.importer.MessageConverter
+import com.mmstudio.relluma.backup.BackupManager
+import com.mmstudio.relluma.preview.ThumbCache
+import com.mmstudio.relluma.share.ShareUtil
+import com.mmstudio.relluma.util.Fmt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import kotlin.random.Random
+
+data class DateRange(val label: String, val from: Long, val to: Long)
+
+enum class DatePreset(val label: String) {
+    TODAY("Today"), WEEK("Last 7 days"), MONTH("Last 30 days"), YEAR("This year")
+}
+
+data class Filters(
+    val query: String = "",
+    val sources: Set<Source> = emptySet(),
+    val tag: String? = null,
+    val status: Status? = null,
+    val dateRange: DateRange? = null,
+    val duplicatesOnly: Boolean = false,
+) {
+    val active: Boolean
+        get() = query.isNotBlank() || sources.isNotEmpty() || tag != null || status != null ||
+            dateRange != null || duplicatesOnly
+}
+
+sealed interface GridRow {
+    data class Header(val key: String, val title: String) : GridRow
+    data class Entry(val item: Item, val dupCount: Int) : GridRow
+}
+
+data class UiState(
+    val rows: List<GridRow> = emptyList(),
+    val total: Int = 0,
+    val shown: Int = 0,
+    val tags: List<Pair<String, Int>> = emptyList(),
+    val sourceCounts: Map<Source, Int> = emptyMap(),
+    val dupCounts: Map<String, Int> = emptyMap(),
+    val failedPreviews: Int = 0,
+    val loaded: Boolean = false,
+)
+
+sealed interface Screen {
+    data object Home : Screen
+    data class Detail(val id: Long) : Screen
+    data object Settings : Screen
+}
+
+val Item.primaryTag: String? get() = tags.minByOrNull { it.lowercase() }
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val relluma = application as RellumaApp
+    val repo: Repository = relluma.repo
+    val prefs: Prefs = relluma.prefs
+
+    val filters = MutableStateFlow(Filters())
+    val sort = MutableStateFlow(prefs.sortMode)
+    val viewMode = MutableStateFlow(prefs.viewMode)
+    val theme = MutableStateFlow(prefs.theme)
+    val themeMode = MutableStateFlow(prefs.themeMode)
+    val selection = MutableStateFlow<Set<Long>>(emptySet())
+    val importing = MutableStateFlow(false)
+    val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val previewProgress: StateFlow<Pair<Int, Int>?> = relluma.previews.progress
+    private val shuffle = MutableStateFlow(0)
+
+    var screen: Screen by mutableStateOf(Screen.Home)
+        private set
+
+    val ui: StateFlow<UiState> =
+        combine(repo.items, filters, sort, repo.loaded) { items, f, s, loaded -> buildState(items, f, s, loaded) }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, UiState())
+
+    val rediscover: StateFlow<Item?> =
+        combine(repo.items, shuffle) { items, n -> pickRediscover(items, n) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    init {
+        relluma.previews.start()
+    }
+
+    // ---------- navigation ----------
+    fun openDetail(id: Long) { screen = Screen.Detail(id) }
+    fun openSettings() { screen = Screen.Settings }
+    fun back() { screen = Screen.Home }
+
+    fun toast(msg: String) { messages.tryEmit(msg) }
+
+    // ---------- filters / sort / view ----------
+    fun setQuery(q: String) = filters.update { it.copy(query = q) }
+    fun toggleSource(s: Source) = filters.update {
+        it.copy(sources = if (s in it.sources) it.sources - s else it.sources + s)
+    }
+    fun clearSources() = filters.update { it.copy(sources = emptySet()) }
+    fun setTag(t: String?) = filters.update { it.copy(tag = t) }
+    fun setStatus(s: Status?) = filters.update { it.copy(status = s) }
+    fun toggleDuplicates() = filters.update { it.copy(duplicatesOnly = !it.duplicatesOnly) }
+    fun clearFilters() = filters.update { Filters() }
+
+    fun showTag(tag: String) {
+        filters.value = Filters(tag = tag)
+        screen = Screen.Home
+    }
+
+    fun setDatePreset(p: DatePreset?) {
+        if (p == null) {
+            filters.update { it.copy(dateRange = null) }
+            return
+        }
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.now(zone)
+        val start = when (p) {
+            DatePreset.TODAY -> today
+            DatePreset.WEEK -> today.minusDays(6)
+            DatePreset.MONTH -> today.minusDays(29)
+            DatePreset.YEAR -> today.withDayOfYear(1)
+        }
+        val from = start.atStartOfDay(zone).toInstant().toEpochMilli()
+        filters.update { it.copy(dateRange = DateRange(p.label, from, Long.MAX_VALUE)) }
+    }
+
+    /** Takes the UTC-midnight millis returned by the Material date range picker. */
+    fun setCustomRange(startUtc: Long, endUtc: Long) {
+        val zone = ZoneId.systemDefault()
+        val s = Instant.ofEpochMilli(startUtc).atZone(ZoneOffset.UTC).toLocalDate()
+        val e = Instant.ofEpochMilli(endUtc).atZone(ZoneOffset.UTC).toLocalDate()
+        val from = s.atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = e.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
+        val label = if (s == e) Fmt.day(from) else "${Fmt.day(from)} – ${Fmt.day(to)}"
+        filters.update { it.copy(dateRange = DateRange(label, from, to)) }
+    }
+
+    fun setSort(s: SortMode) {
+        sort.value = s
+        prefs.sortMode = s
+    }
+
+    fun setTheme(t: AppTheme) {
+        theme.value = t
+        prefs.theme = t
+    }
+
+    fun setThemeMode(m: ThemeMode) {
+        themeMode.value = m
+        prefs.themeMode = m
+    }
+
+    fun setViewMode(m: ViewMode) {
+        viewMode.value = m
+        prefs.viewMode = m
+    }
+
+    fun shuffleRediscover() = shuffle.update { it + 1 }
+
+    // ---------- selection ----------
+    fun toggleSelect(id: Long) = selection.update { if (id in it) it - id else it + id }
+    fun clearSelection() { selection.value = emptySet() }
+    fun selectAll() {
+        selection.value = ui.value.rows.filterIsInstance<GridRow.Entry>().map { it.item.id }.toSet()
+    }
+    private fun selectedItems(): List<Item> {
+        val sel = selection.value
+        return repo.items.value.filter { it.id in sel }.sortedByDescending { it.savedAt }
+    }
+
+    // ---------- edits ----------
+    fun update(item: Item) = viewModelScope.launch { repo.update(item) }
+
+    fun setReminder(item: Item, at: Long?) = viewModelScope.launch {
+        repo.update(item.copy(reminderAt = at))
+        toast(if (at == null) "Reminder removed" else "Reminder set for ${Fmt.full(at)}")
+    }
+
+    fun setStatusFor(ids: Collection<Long>, status: Status) = viewModelScope.launch {
+        val set = ids.toSet()
+        repo.updateAll(repo.items.value.filter { it.id in set }.map { it.copy(status = status) })
+    }
+
+    fun addTags(ids: Collection<Long>, tags: List<String>) = viewModelScope.launch {
+        val set = ids.toSet()
+        val changed = repo.items.value.filter { it.id in set }.map { item ->
+            val merged = item.tags.toMutableList()
+            tags.forEach { t -> if (merged.none { it.equals(t, ignoreCase = true) }) merged += t }
+            item.copy(tags = merged)
+        }
+        repo.updateAll(changed)
+        toast("Tagged ${changed.size} item${if (changed.size == 1) "" else "s"}")
+    }
+
+    fun removeTag(ids: Collection<Long>, tag: String) = viewModelScope.launch {
+        val set = ids.toSet()
+        repo.updateAll(repo.items.value.filter { it.id in set && tag in it.tags }.map { it.copy(tags = it.tags - tag) })
+    }
+
+    fun delete(ids: Collection<Long>) = viewModelScope.launch {
+        val set = ids.toSet()
+        repo.delete(set)
+        selection.update { it - set }
+        val s = screen
+        if (s is Screen.Detail && s.id in set) screen = Screen.Home
+        toast(if (set.size == 1) "Deleted" else "Deleted ${set.size} items")
+    }
+
+    fun deleteEverything() = viewModelScope.launch {
+        repo.deleteEverything()
+        clearSelection()
+        toast("Everything deleted")
+    }
+
+    // ---------- sharing ----------
+    fun share(ctx: Context, items: List<Item>) = ShareUtil.share(ctx, items)
+    fun shareSelected(ctx: Context) = ShareUtil.share(ctx, selectedItems())
+
+    // ---------- adding ----------
+    fun importUris(uris: List<Uri>) {
+        if (importing.value || uris.isEmpty()) return
+        importing.value = true
+        viewModelScope.launch {
+            try {
+                val r = withContext(Dispatchers.IO) { ImportManager(relluma, relluma.db).import(uris) }
+                repo.reload()
+                toast(r.summary())
+                relluma.previews.start()
+            } catch (e: Exception) {
+                toast(e.message ?: "Import failed")
+            } finally {
+                importing.value = false
+            }
+        }
+    }
+
+    fun addManual(text: String) = viewModelScope.launch {
+        val r = MessageConverter.convert(text.trim(), System.currentTimeMillis(), Item.ORIGIN_MANUAL)
+        val n = repo.addAll(r.items)
+        toast(if (n == 1) "Saved" else "Saved $n items")
+        relluma.previews.start()
+    }
+
+    fun fetchPreviews() = relluma.previews.start()
+
+    // ---------- backup & restore ----------
+    val backupBusy = MutableStateFlow(false)
+
+    fun backup(out: Uri) {
+        if (backupBusy.value) return
+        backupBusy.value = true
+        viewModelScope.launch {
+            try {
+                val n = withContext(Dispatchers.IO) { BackupManager.backup(relluma, relluma.db, prefs, out) }
+                toast("Backup saved: $n items")
+            } catch (e: Exception) {
+                toast("Backup failed: ${e.message ?: "unknown error"}")
+            } finally {
+                backupBusy.value = false
+            }
+        }
+    }
+
+    fun restore(uri: Uri) {
+        if (backupBusy.value) return
+        backupBusy.value = true
+        viewModelScope.launch {
+            try {
+                val r = withContext(Dispatchers.IO) { BackupManager.restore(relluma, relluma.db, prefs, uri) }
+                repo.reload()
+                // Settings may have come from the backup.
+                theme.value = prefs.theme
+                themeMode.value = prefs.themeMode
+                viewMode.value = prefs.viewMode
+                sort.value = prefs.sortMode
+                toast(r.summary())
+                relluma.previews.start()
+            } catch (e: Exception) {
+                toast(e.message ?: "Restore failed")
+            } finally {
+                backupBusy.value = false
+            }
+        }
+    }
+
+    fun refreshPreview(item: Item) = viewModelScope.launch {
+        withContext(Dispatchers.IO) { ThumbCache.delete(item.thumbnail) }
+        repo.update(
+            item.copy(
+                title = if (item.titleByUser) item.title else null,
+                description = null,
+                thumbnail = null,
+                previewState = Item.PREVIEW_PENDING,
+            )
+        )
+        relluma.previews.start()
+        toast("Refreshing preview…")
+    }
+
+    fun retryFailedPreviews() = viewModelScope.launch {
+        val n = withContext(Dispatchers.IO) { relluma.db.resetFailedPreviews() }
+        toast("Retrying $n previews")
+        relluma.previews.start()
+    }
+}
+
+// ---------- pure helpers ----------
+
+private fun haystack(i: Item): String =
+    listOfNotNull(i.title, i.description, i.note, i.rawText, i.url, i.source.label, i.tags.joinToString(" "))
+        .joinToString(" ").lowercase()
+
+private fun buildState(items: List<Item>, f: Filters, s: SortMode, loaded: Boolean): UiState {
+    val dup = items.mapNotNull { it.normUrl }.groupingBy { it }.eachCount().filterValues { it > 1 }
+    val tagCounts = items.flatMap { it.tags }.groupingBy { it }.eachCount().toList()
+        .sortedBy { it.first.lowercase() }
+    val sourceCounts = items.groupingBy { it.source }.eachCount()
+    val terms = f.query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val tag = f.tag
+    val status = f.status
+    val range = f.dateRange
+
+    val filtered = items.filter { item ->
+        (f.sources.isEmpty() || item.source in f.sources) &&
+            (tag == null || tag in item.tags) &&
+            (status == null || item.status == status) &&
+            (range == null || item.savedAt in range.from..range.to) &&
+            (!f.duplicatesOnly || (item.normUrl != null && dup.containsKey(item.normUrl))) &&
+            (terms.isEmpty() || haystack(item).let { h -> terms.all { t -> h.contains(t) } })
+    }
+
+    val sorted = when (s) {
+        SortMode.NEWEST -> filtered.sortedByDescending { it.savedAt }
+        SortMode.OLDEST -> filtered.sortedBy { it.savedAt }
+        SortMode.AZ -> filtered.sortedWith(compareBy<Item, String>(String.CASE_INSENSITIVE_ORDER) { it.displayTitle })
+        SortMode.ZA -> filtered.sortedWith(compareByDescending<Item, String>(String.CASE_INSENSITIVE_ORDER) { it.displayTitle })
+        SortMode.TAG -> filtered.sortedWith(
+            compareBy<Item>({ it.primaryTag == null }, { it.primaryTag?.lowercase() })
+                .thenByDescending { it.savedAt }
+        )
+    }
+
+    val rows = ArrayList<GridRow>(sorted.size + 24)
+    var lastHeader: String? = null
+    var headerIndex = 0
+    for (item in sorted) {
+        val header = when (s) {
+            SortMode.NEWEST, SortMode.OLDEST -> Fmt.month(item.savedAt)
+            SortMode.TAG -> item.primaryTag ?: "Untagged"
+            SortMode.AZ, SortMode.ZA -> null
+        }
+        if (header != null && header != lastHeader) {
+            rows.add(GridRow.Header("h${headerIndex++}", header))
+            lastHeader = header
+        }
+        rows.add(GridRow.Entry(item, item.normUrl?.let { dup[it] } ?: 1))
+    }
+
+    return UiState(
+        rows = rows,
+        total = items.size,
+        shown = sorted.size,
+        tags = tagCounts,
+        sourceCounts = sourceCounts,
+        dupCounts = dup,
+        failedPreviews = items.count { it.previewState == Item.PREVIEW_FAILED },
+        loaded = loaded,
+    )
+}
+
+private fun pickRediscover(items: List<Item>, n: Int): Item? {
+    if (items.isEmpty()) return null
+    val pool = items.filter { it.status != Status.DONE }.ifEmpty { items }.sortedBy { it.id }
+    val seed = LocalDate.now().toEpochDay() * 1_000 + n
+    return pool[Random(seed).nextInt(pool.size)]
+}
