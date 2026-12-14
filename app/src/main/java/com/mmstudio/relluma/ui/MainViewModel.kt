@@ -57,10 +57,11 @@ data class Filters(
     val duplicatesOnly: Boolean = false,
     /** Only items with no tags. */
     val untagged: Boolean = false,
+    val favorites: Boolean = false,
 ) {
     val active: Boolean
         get() = query.isNotBlank() || sources.isNotEmpty() || tag != null || status != null ||
-            dateRange != null || duplicatesOnly || untagged
+            dateRange != null || duplicatesOnly || untagged || favorites
 }
 
 /** A tag with its colour and how many items use it. */
@@ -147,6 +148,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun clearSources() = filters.update { it.copy(sources = emptySet()) }
     fun setTag(t: String?) = filters.update { it.copy(tag = t, untagged = false) }
     fun setUntagged() = filters.update { it.copy(tag = null, untagged = true) }
+    fun toggleFavorites() = filters.update { it.copy(favorites = !it.favorites) }
     fun setStatus(s: Status?) = filters.update { it.copy(status = s) }
     fun toggleDuplicates() = filters.update { it.copy(duplicatesOnly = !it.duplicatesOnly) }
     fun clearFilters() = filters.update { Filters() }
@@ -228,6 +230,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setReminder(item: Item, at: Long?) = viewModelScope.launch {
         repo.update(item.copy(reminderAt = at))
         toast(if (at == null) "Reminder removed" else "Reminder set for ${Fmt.full(at)}")
+    }
+
+    fun setPinned(ids: Collection<Long>, pinned: Boolean) = viewModelScope.launch {
+        val set = ids.toSet()
+        repo.updateAll(repo.items.value.filter { it.id in set }.map { it.copy(pinned = pinned) })
+        toast(if (pinned) "Pinned to top" else "Unpinned")
+    }
+
+    fun setFavorite(ids: Collection<Long>, favorite: Boolean) = viewModelScope.launch {
+        val set = ids.toSet()
+        repo.updateAll(repo.items.value.filter { it.id in set }.map { it.copy(favorite = favorite) })
+        toast(if (favorite) "Added to favourites" else "Removed from favourites")
     }
 
     fun setStatusFor(ids: Collection<Long>, status: Status) = viewModelScope.launch {
@@ -435,6 +449,7 @@ private fun buildState(
         (f.sources.isEmpty() || item.source in f.sources) &&
             (tag == null || item.tags.any { it.equals(tag, ignoreCase = true) }) &&
             (!f.untagged || item.tags.isEmpty()) &&
+            (!f.favorites || item.favorite) &&
             (status == null || item.status == status) &&
             (range == null || item.savedAt in range.from..range.to) &&
             (!f.duplicatesOnly || (item.normUrl != null && dup.containsKey(item.normUrl))) &&
@@ -453,9 +468,16 @@ private fun buildState(
     }
 
     val rows = ArrayList<GridRow>(sorted.size + 24)
+    // With no filters, pinned items sit in their own section at the very top.
+    val pinnedFirst = !f.active && sorted.any { it.pinned }
+    if (pinnedFirst) {
+        rows.add(GridRow.Header("pinned", "Pinned"))
+        sorted.filter { it.pinned }.forEach { rows.add(GridRow.Entry(it, it.normUrl?.let { n -> dup[n] } ?: 1)) }
+    }
     var lastHeader: String? = null
     var headerIndex = 0
     for (item in sorted) {
+        if (pinnedFirst && item.pinned) continue
         val header = when (s) {
             SortMode.NEWEST, SortMode.OLDEST -> Fmt.month(item.savedAt)
             SortMode.TAG -> item.primaryTag ?: "Untagged"

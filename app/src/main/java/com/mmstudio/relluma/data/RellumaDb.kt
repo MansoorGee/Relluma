@@ -6,7 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null, 4) {
+class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -29,7 +29,9 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
                 preview_state INTEGER NOT NULL DEFAULT 0,
                 origin TEXT NOT NULL,
                 raw_text TEXT,
-                title_by_user INTEGER NOT NULL DEFAULT 0
+                title_by_user INTEGER NOT NULL DEFAULT 0,
+                pinned INTEGER NOT NULL DEFAULT 0,
+                favorite INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
@@ -53,6 +55,10 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
         }
         if (oldVersion < 3) upgradeTo3(db)
         if (oldVersion < 4) createTagsTable(db) // filled from existing items by syncTags()
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE $T ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE $T ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     private fun upgradeTo3(db: SQLiteDatabase) {
@@ -75,6 +81,21 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
         }
 
     fun insert(item: Item): Long = writableDatabase.insert(T, null, item.toValues())
+
+    /** Inserts and returns the new ids (skipping any that failed). */
+    fun insertAllReturningIds(items: List<Item>): List<Long> {
+        if (items.isEmpty()) return emptyList()
+        val db = writableDatabase
+        val ids = ArrayList<Long>(items.size)
+        db.beginTransaction()
+        try {
+            for (i in items) db.insert(T, null, i.toValues()).takeIf { it != -1L }?.let { ids += it }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return ids
+    }
 
     fun insertAll(items: List<Item>): Int {
         if (items.isEmpty()) return 0
@@ -268,6 +289,8 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
         put("origin", origin)
         put("raw_text", rawText)
         put("title_by_user", if (titleByUser) 1 else 0)
+        put("pinned", if (pinned) 1 else 0)
+        put("favorite", if (favorite) 1 else 0)
     }
 
     private fun Cursor.str(name: String): String? {
@@ -299,6 +322,8 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
         origin = str("origin") ?: Item.ORIGIN_IMPORT,
         rawText = str("raw_text"),
         titleByUser = (lng("title_by_user") ?: 0L) == 1L,
+        pinned = (lng("pinned") ?: 0L) == 1L,
+        favorite = (lng("favorite") ?: 0L) == 1L,
     )
 
     private companion object {

@@ -34,6 +34,10 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -120,6 +124,16 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
                 navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 title = { Text(item.source.label) },
                 actions = {
+                    IconButton(onClick = { vm.setFavorite(listOf(item.id), !item.favorite) }) {
+                        Icon(
+                            if (item.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                            if (item.favorite) "Remove from favourites" else "Add to favourites",
+                            tint = if (item.favorite) androidx.compose.ui.graphics.Color(0xFFF5B700) else androidx.compose.material3.LocalContentColor.current,
+                        )
+                    }
+                    IconButton(onClick = { vm.setPinned(listOf(item.id), !item.pinned) }) {
+                        Icon(if (item.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (item.pinned) "Unpin" else "Pin to top")
+                    }
                     IconButton(onClick = { ShareUtil.share(context, listOf(item)) }) { Icon(Icons.Filled.Share, "Share") }
                     IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, "Edit") }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }

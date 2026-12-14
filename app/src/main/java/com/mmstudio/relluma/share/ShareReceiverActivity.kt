@@ -25,6 +25,8 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import com.mmstudio.relluma.RellumaApp
 import com.mmstudio.relluma.data.Item
+import com.mmstudio.relluma.data.Status
+import com.mmstudio.relluma.data.TagRow
 import com.mmstudio.relluma.backup.BackupManager
 import com.mmstudio.relluma.importer.ImportManager
 import com.mmstudio.relluma.importer.MessageConverter
@@ -96,19 +98,61 @@ class ShareReceiverActivity : ComponentActivity() {
             }
         } else {
             lifecycleScope.launch {
-                val n = withContext(Dispatchers.IO) { saveShared(app, text, subject, streams) }
-                Toast.makeText(
-                    applicationContext,
-                    if (n > 0) "Saved to Relluma" else "Nothing to save",
-                    Toast.LENGTH_SHORT
-                ).show()
-                if (n > 0) app.previews.start()
-                finish()
+                val ids = withContext(Dispatchers.IO) { saveShared(app, text, subject, streams) }
+                if (ids.isEmpty()) {
+                    Toast.makeText(applicationContext, "Nothing to save", Toast.LENGTH_SHORT).show()
+                    finish()
+                    return@launch
+                }
+                app.previews.start()
+                val saved = withContext(Dispatchers.IO) { ids.mapNotNull { app.db.get(it) } }
+                if (saved.isEmpty()) {
+                    finish()
+                    return@launch
+                }
+                // Tags for the popup: most used first, with their colours.
+                val counts = app.repo.items.value.flatMap { it.tags.map { t -> t.lowercase() } }
+                    .groupingBy { it }.eachCount()
+                val tagList = app.repo.tags.value
+                    .sortedWith(compareByDescending<TagRow> { counts[it.name.lowercase()] ?: 0 }.thenBy { it.name.lowercase() })
+                    .map { it.name to it.color }
+                setContent {
+                    RellumaTheme(app.prefs.theme, app.prefs.themeMode) {
+                        QuickTagSheet(items = saved, tags = tagList) { result -> applyQuickTags(app, ids, result) }
+                    }
+                }
             }
         }
     }
 
-    private suspend fun saveShared(app: RellumaApp, text: String?, subject: String?, streams: List<Uri>): Int {
+    /** Adds what was picked in the popup to the just-saved items, then closes. */
+    private fun applyQuickTags(app: RellumaApp, ids: List<Long>, r: QuickTagResult) {
+        if (r.tags.isEmpty() && r.note == null && !r.watchLater) {
+            Toast.makeText(applicationContext, "Saved to Relluma", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
+        app.appScope.launch(Dispatchers.IO) {
+            val updated = ids.mapNotNull { app.db.get(it) }.map { item ->
+                val merged = item.tags.toMutableList()
+                r.tags.forEach { t -> if (merged.none { it.equals(t, ignoreCase = true) }) merged += t }
+                item.copy(
+                    tags = merged,
+                    note = when {
+                        r.note == null -> item.note
+                        item.note.isNullOrBlank() -> r.note
+                        else -> item.note + "\n" + r.note
+                    },
+                    status = if (r.watchLater) Status.WATCH_LATER else item.status,
+                )
+            }
+            app.repo.updateAll(updated)
+        }
+        Toast.makeText(applicationContext, "Saved to Relluma", Toast.LENGTH_SHORT).show()
+        finish()
+    }
+
+    private suspend fun saveShared(app: RellumaApp, text: String?, subject: String?, streams: List<Uri>): List<Long> {
         val now = System.currentTimeMillis()
         val body = text?.trim().orEmpty()
         val items = ArrayList<Item>()
@@ -131,7 +175,7 @@ class ShareReceiverActivity : ComponentActivity() {
                 rawText = text,
             )
         }
-        return app.repo.addAll(items)
+        return app.repo.addAllReturningIds(items)
     }
 }
 

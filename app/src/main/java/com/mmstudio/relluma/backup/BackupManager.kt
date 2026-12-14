@@ -88,6 +88,8 @@ object BackupManager {
             o.put("origin", i.origin)
             o.putOpt("rawText", i.rawText)
             o.put("titleByUser", i.titleByUser)
+            o.put("pinned", i.pinned)
+            o.put("favorite", i.favorite)
             arr.put(o)
         }
 
@@ -265,6 +267,8 @@ object BackupManager {
             origin = s("origin") ?: Item.ORIGIN_IMPORT,
             rawText = s("rawText"),
             titleByUser = o.optBoolean("titleByUser", false),
+            pinned = o.optBoolean("pinned", false),
+            favorite = o.optBoolean("favorite", false),
         )
     }
 

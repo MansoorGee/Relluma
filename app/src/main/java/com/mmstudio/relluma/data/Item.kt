@@ -48,6 +48,9 @@ data class Item(
     val rawText: String? = null,
     /** True once the user typed their own title; previews never replace it. */
     val titleByUser: Boolean = false,
+    /** Shown at the top of Home. */
+    val pinned: Boolean = false,
+    val favorite: Boolean = false,
 ) {
     val displayTitle: String
         get() {

@@ -38,6 +38,12 @@ class Repository(private val context: Context, val db: RellumaDb) {
         n
     }
 
+    suspend fun addAllReturningIds(items: List<Item>): List<Long> = withContext(Dispatchers.IO) {
+        val ids = db.insertAllReturningIds(items)
+        reload()
+        ids
+    }
+
     suspend fun update(item: Item) = withContext(Dispatchers.IO) {
         db.update(item)
         Reminders.schedule(context, item)

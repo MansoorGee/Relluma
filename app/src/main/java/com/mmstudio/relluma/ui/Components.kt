@@ -51,6 +51,11 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import android.widget.Toast
 import com.mmstudio.relluma.util.Fmt
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -463,6 +468,8 @@ fun ItemActionsSheet(
     onDetails: () -> Unit,
     onShare: () -> Unit,
     onStatus: (Status) -> Unit,
+    onPin: () -> Unit,
+    onFavorite: () -> Unit,
     onSelect: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -516,6 +523,23 @@ fun ItemActionsSheet(
                     modifier = Modifier.clickable(onClick = onOpen),
                 )
             }
+            ListItem(
+                headlineContent = { Text(if (item.favorite) "Remove from favourites" else "Add to favourites") },
+                leadingContent = {
+                    Icon(
+                        if (item.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder, null,
+                        tint = if (item.favorite) Color(0xFFF5B700) else LocalContentColor.current,
+                    )
+                },
+                colors = colors,
+                modifier = Modifier.clickable(onClick = onFavorite),
+            )
+            ListItem(
+                headlineContent = { Text(if (item.pinned) "Unpin" else "Pin to top") },
+                leadingContent = { Icon(if (item.pinned) Icons.Outlined.PushPin else Icons.Filled.PushPin, null) },
+                colors = colors,
+                modifier = Modifier.clickable(onClick = onPin),
+            )
             ListItem(
                 headlineContent = { Text("Edit title, summary & tags") },
                 leadingContent = { Icon(Icons.Filled.Edit, null) },

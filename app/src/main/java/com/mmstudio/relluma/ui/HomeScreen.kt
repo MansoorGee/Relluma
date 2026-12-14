@@ -2,6 +2,9 @@
 
 package com.mmstudio.relluma.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +38,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.LabelOff
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -129,6 +137,9 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         vm.importUris(uris)
     }
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { vm.setQuery(it) }
+    }
     val selecting = selection.isNotEmpty()
     BackHandler(enabled = selecting) { vm.clearSelection() }
 
@@ -143,6 +154,8 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                     onShare = { vm.shareSelected(context) },
                     onDelete = { confirmDelete = true },
                     onStatus = { s -> vm.setStatusFor(selection, s) },
+                    onPin = { on -> vm.setPinned(selection, on) },
+                    onFavorite = { on -> vm.setFavorite(selection, on) },
                 )
             } else {
                 TopAppBar(
@@ -177,7 +190,16 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            SearchField(filters.query, vm::setQuery)
+            SearchField(filters.query, vm::setQuery, onVoice = {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search Relluma")
+                try {
+                    voiceLauncher.launch(intent)
+                } catch (e: ActivityNotFoundException) {
+                    vm.toast("Voice search isn't available on this phone")
+                }
+            })
             FilterRow(
                 ui = ui,
                 filters = filters,
@@ -257,6 +279,8 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                 onDetails = { menuId = null; vm.openDetail(item.id) },
                 onShare = { menuId = null; vm.share(context, listOf(item)) },
                 onStatus = { s -> vm.update(item.copy(status = s)) },
+                onPin = { menuId = null; vm.setPinned(listOf(item.id), !item.pinned) },
+                onFavorite = { menuId = null; vm.setFavorite(listOf(item.id), !item.favorite) },
                 onSelect = { menuId = null; vm.toggleSelect(item.id) },
                 onDelete = { menuId = null; deleteId = item.id },
             )
@@ -319,6 +343,8 @@ private fun SelectionBar(
     onShare: () -> Unit,
     onDelete: () -> Unit,
     onStatus: (Status) -> Unit,
+    onPin: (Boolean) -> Unit,
+    onFavorite: (Boolean) -> Unit,
 ) {
     var more by remember { mutableStateOf(false) }
     TopAppBar(
@@ -340,6 +366,15 @@ private fun SelectionBar(
                             onClick = { onStatus(s); more = false },
                         )
                     }
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text("Pin to top") }, leadingIcon = { Icon(Icons.Filled.PushPin, null) },
+                        onClick = { onPin(true); more = false })
+                    DropdownMenuItem(text = { Text("Unpin") }, leadingIcon = { Icon(Icons.Outlined.PushPin, null) },
+                        onClick = { onPin(false); more = false })
+                    DropdownMenuItem(text = { Text("Add to favourites") }, leadingIcon = { Icon(Icons.Filled.Star, null) },
+                        onClick = { onFavorite(true); more = false })
+                    DropdownMenuItem(text = { Text("Remove from favourites") }, leadingIcon = { Icon(Icons.Outlined.StarBorder, null) },
+                        onClick = { onFavorite(false); more = false })
                 }
             }
         },
@@ -390,7 +425,7 @@ private fun SortButton(sort: SortMode, onPick: (SortMode) -> Unit) {
 // ---------------- search & filters ----------------
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun SearchField(query: String, onChange: (String) -> Unit, onVoice: () -> Unit) {
     OutlinedTextField(
         value = query,
         onValueChange = onChange,
@@ -398,7 +433,11 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         placeholder = { Text("Search titles, captions, notes, tags") },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = {
-            if (query.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, "Clear search") }
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, "Clear search") }
+            } else {
+                IconButton(onClick = onVoice) { Icon(Icons.Filled.Mic, "Voice search", tint = MaterialTheme.colorScheme.primary) }
+            }
         },
         singleLine = true,
         shape = RoundedCornerShape(28.dp),
@@ -520,6 +559,14 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
             }
             DropdownMenuItem(text = { Text("Custom range…") }, onClick = { close(); onCustomRange() })
         }
+
+        // Favourites
+        FilterChip(
+            selected = filters.favorites,
+            onClick = vm::toggleFavorites,
+            label = { Text("Favourites") },
+            leadingIcon = { Icon(if (filters.favorites) Icons.Filled.Star else Icons.Outlined.StarBorder, null, Modifier.size(16.dp)) },
+        )
 
         // Duplicates
         if (ui.dupCounts.isNotEmpty() || filters.duplicatesOnly) {
@@ -656,7 +703,16 @@ private fun ListRow(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (item.pinned) {
+                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Filled.PushPin, "Pinned", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                    }
+                    if (item.favorite) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Filled.Star, "Favourite", tint = Color(0xFFF5B700), modifier = Modifier.size(15.dp))
+                    }
                 }
                 Spacer(Modifier.height(4.dp))
                 ItemPills(item, dupCount)
@@ -695,7 +751,7 @@ private fun GridTile(
                 )
             }
             val statusIcon = item.status.icon()
-            if (statusIcon != null || item.tags.isNotEmpty()) {
+            if (statusIcon != null || item.tags.isNotEmpty() || item.favorite || item.pinned) {
                 Row(
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -704,6 +760,8 @@ private fun GridTile(
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (item.pinned) Icon(Icons.Filled.PushPin, "Pinned", tint = Color.White, modifier = Modifier.size(12.dp))
+                    if (item.favorite) Icon(Icons.Filled.Star, "Favourite", tint = Color(0xFFF5B700), modifier = Modifier.size(12.dp))
                     if (statusIcon != null) Icon(statusIcon, item.status.label, tint = Color.White, modifier = Modifier.size(12.dp))
                     if (item.tags.isNotEmpty()) {
                         Icon(Icons.AutoMirrored.Filled.Label, null, tint = Color.White, modifier = Modifier.size(12.dp))
