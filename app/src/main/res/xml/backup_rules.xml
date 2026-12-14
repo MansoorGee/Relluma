@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own Google backup (Android 11 and older): items, tags, collections and settings.
+     Thumbnails are not included; they are fetched again after a restore. -->
+<full-backup-content>
+    <include domain="database" path="relluma.db" />
+    <include domain="sharedpref" path="relluma_prefs.xml" />
+</full-backup-content>

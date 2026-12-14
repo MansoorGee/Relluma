@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Restore
+import com.mmstudio.relluma.backup.AutoBackup
 import com.mmstudio.relluma.backup.BackupManager
 import com.mmstudio.relluma.data.AppTheme
 import com.mmstudio.relluma.data.ThemeMode
@@ -83,9 +84,32 @@ fun SettingsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
 
     var listenerOn by remember { mutableStateOf(false) }
     var mediaSize by remember { mutableStateOf(0L) }
+    var autoOn by remember { mutableStateOf(vm.prefs.autoBackupEnabled) }
+    var autoFolder by remember { mutableStateOf(vm.prefs.autoBackupFolder) }
+    var autoDays by remember { mutableStateOf(vm.prefs.autoBackupDays) }
+    var lastAuto by remember { mutableStateOf(vm.prefs.lastAutoBackupAt) }
+    var lastAutoError by remember { mutableStateOf(vm.prefs.lastAutoBackupError) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         listenerOn = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
         mediaSize = MediaFiles.totalSize(context)
+        lastAuto = vm.prefs.lastAutoBackupAt
+        lastAutoError = vm.prefs.lastAutoBackupError
+    }
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            vm.prefs.autoBackupFolder = uri.toString()
+            vm.prefs.autoBackupEnabled = true
+            autoFolder = uri.toString()
+            autoOn = true
+            AutoBackup.schedule(context)
+            AutoBackup.runNow(context)
+            vm.toast("Automatic backup is on. The first backup is being made now.")
+        }
     }
     var captureEnabled by remember { mutableStateOf(vm.prefs.captureEnabled) }
     var chats by remember { mutableStateOf(vm.prefs.captureChats) }
@@ -180,6 +204,55 @@ fun SettingsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
                     Text("Restore")
                 }
             }
+
+            SectionTitle("Automatic backup")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Back up automatically", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(checked = autoOn, onCheckedChange = { on ->
+                    if (on && autoFolder == null) {
+                        folderLauncher.launch(null)
+                    } else {
+                        autoOn = on
+                        vm.prefs.autoBackupEnabled = on
+                        AutoBackup.schedule(context)
+                    }
+                })
+            }
+            Body(
+                "Saves a backup file into a folder you choose and keeps the ${AutoBackup.KEEP} newest. " +
+                    "Pick a folder like Documents/Relluma. Copy it to your computer or Drive now and then for safety."
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Folder: " + (AutoBackup.folderName(context, autoFolder) ?: "not chosen"),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = autoDays == 1, onClick = {
+                    autoDays = 1; vm.prefs.autoBackupDays = 1; AutoBackup.schedule(context)
+                }, label = { Text("Daily") })
+                FilterChip(selected = autoDays == 7, onClick = {
+                    autoDays = 7; vm.prefs.autoBackupDays = 7; AutoBackup.schedule(context)
+                }, label = { Text("Weekly") })
+                TextButton(onClick = { folderLauncher.launch(null) }) { Text(if (autoFolder == null) "Choose folder" else "Change folder") }
+            }
+            if (autoFolder != null) {
+                TextButton(onClick = { AutoBackup.runNow(context); vm.toast("Backing up to your folder…") }) { Text("Back up to folder now") }
+            }
+            Text(
+                when {
+                    lastAutoError != null -> "Last automatic backup failed: $lastAutoError"
+                    lastAuto > 0 -> "Last automatic backup: ${Fmt.full(lastAuto)}"
+                    else -> "No automatic backup yet."
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = if (lastAutoError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(6.dp))
+            Body(
+                "Relluma is also part of your phone's own Google backup (phone Settings → Google → Backup), " +
+                    "which brings back your items, tags, collections and settings on a new phone. Pictures are fetched again."
+            )
 
             SectionTitle("Link previews")
             Body(

@@ -59,6 +59,29 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("tags_by_count", true)
         set(v) = sp.edit().putBoolean("tags_by_count", v).apply()
 
+    // ---- automatic backup ----
+    var autoBackupEnabled: Boolean
+        get() = sp.getBoolean("auto_backup", false)
+        set(v) = sp.edit().putBoolean("auto_backup", v).apply()
+
+    /** Folder (document tree URI) picked by the user. */
+    var autoBackupFolder: String?
+        get() = sp.getString("auto_backup_folder", null)
+        set(v) = sp.edit().putString("auto_backup_folder", v).apply()
+
+    /** 1 = daily, 7 = weekly. */
+    var autoBackupDays: Int
+        get() = sp.getInt("auto_backup_days", 7)
+        set(v) = sp.edit().putInt("auto_backup_days", v).apply()
+
+    var lastAutoBackupAt: Long
+        get() = sp.getLong("auto_backup_last", 0L)
+        set(v) = sp.edit().putLong("auto_backup_last", v).apply()
+
+    var lastAutoBackupError: String?
+        get() = sp.getString("auto_backup_error", null)
+        set(v) = sp.edit().putString("auto_backup_error", v).apply()
+
     var captureEnabled: Boolean
         get() = sp.getBoolean("capture_enabled", true)
         set(v) = sp.edit().putBoolean("capture_enabled", v).apply()

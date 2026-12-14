@@ -54,6 +54,8 @@ For the Play Store, use **Build → Generate Signed App Bundle / APK** and choos
 - **Voice search**: the mic in the search box
 - **Collections**: boards like "Edinburgh trip" (folder icon on Home). 2x2 covers from the newest items; add items from the long-press menu, multi-select or the item page; one item can be in several collections; deleting a collection keeps its items
 - **Watch-later queue**: the "Watch later (n)" chip on Home plays through those items oldest first. Open takes you to the app; when you come back it's marked as watched (with Undo). Skip, Previous, Mark watched and Remove from queue are there too
+- **Home-screen widget**: long-press your home screen → Widgets → Relluma. Paste link (saves what you copied), Search, today's Rediscover pick and your four newest saves; tap one to open it
+- **Automatic backup** (Settings): daily or weekly backup file into a folder you pick (keeps the newest 4), plus Android's own Google backup of items, tags, collections and settings
 - **Tags screen** (tag icon on Home, "Manage tags…" in the Tag filter, or Settings): every tag with its item count as a 2-column grid or a list, sorted by most used or A–Z, with search. Create tags (with a colour) before using them, rename, change colour, merge several into one, or delete (items are kept). Tags keep their colour on item pills and in the Tag filter
 - **Untagged** filter in the Home Tag menu and on the Tags screen, to find items that still need a tag
 - **Backup & Restore** (Settings): one .zip with all items, tags, notes, reminders, thumbnails, photos and settings. Restore merges and skips duplicates; works across phones and App IDs

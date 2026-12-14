@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: Google cloud backup keeps the database and settings (small, under the 25 MB limit).
+     Phone-to-phone transfer also copies imported photos and thumbnails. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="relluma.db" />
+        <include domain="sharedpref" path="relluma_prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="relluma.db" />
+        <include domain="sharedpref" path="relluma_prefs.xml" />
+        <include domain="file" path="media/" />
+        <include domain="file" path="thumbs/" />
+    </device-transfer>
+</data-extraction-rules>

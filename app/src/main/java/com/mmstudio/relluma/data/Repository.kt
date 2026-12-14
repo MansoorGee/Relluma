@@ -27,6 +27,9 @@ class Repository(private val context: Context, val db: RellumaDb) {
     private val _memberships = MutableStateFlow<Map<Long, List<Long>>>(emptyMap())
     val memberships: StateFlow<Map<Long, List<Long>>> = _memberships.asStateFlow()
 
+    /** Called after every change (used to refresh the home-screen widget). */
+    var onChanged: (() -> Unit)? = null
+
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
@@ -36,6 +39,7 @@ class Repository(private val context: Context, val db: RellumaDb) {
         _tags.value = db.allTags()
         _collections.value = db.allCollections()
         _memberships.value = db.allMemberships()
+        onChanged?.invoke()
         _loaded.value = true
     }
 

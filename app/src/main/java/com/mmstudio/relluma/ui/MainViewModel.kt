@@ -163,6 +163,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toast(msg: String) { messages.tryEmit(msg) }
 
+    /** Bumped to move the cursor into the Home search box (widget's search button). */
+    var searchFocus: Int by mutableStateOf(0)
+        private set
+
+    fun requestSearchFocus() { searchFocus++ }
+
     // ---------- filters / sort / view ----------
     fun setQuery(q: String) = filters.update { it.copy(query = q) }
     fun toggleSource(s: Source) = filters.update {

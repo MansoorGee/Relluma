@@ -188,6 +188,17 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
         return cursor.use { if (it.moveToFirst()) it.getLong(0) else null }
     }
 
+    /**
+     * After a restore from Android's Google backup the database comes back without the
+     * thumbnail files. Clear those paths so the previews are fetched again.
+     */
+    fun repairMissingThumbs(): Int {
+        val broken = all().filter { it.thumbnail?.startsWith("/") == true && !java.io.File(it.thumbnail!!).isFile }
+        if (broken.isEmpty()) return 0
+        updateAll(broken.map { it.copy(thumbnail = null, previewState = if (it.url != null) Item.PREVIEW_PENDING else it.previewState) })
+        return broken.size
+    }
+
     fun pendingPreviews(): List<Item> =
         readableDatabase.rawQuery(
             "SELECT * FROM $T WHERE preview_state=${Item.PREVIEW_PENDING} AND url IS NOT NULL ORDER BY saved_at DESC",

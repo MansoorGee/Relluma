@@ -12,6 +12,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import androidx.glance.appwidget.updateAll
+import com.mmstudio.relluma.backup.AutoBackup
+import com.mmstudio.relluma.widget.RellumaWidget
 
 class RellumaApp : Application() {
 
@@ -38,7 +43,12 @@ class RellumaApp : Application() {
                 description = "Reminders to revisit saved items"
             }
         )
-        appScope.launch { repo.reload() }
+        repo.onChanged = { refreshWidget() }
+        appScope.launch {
+            db.repairMissingThumbs()
+            repo.reload()
+        }
+        AutoBackup.schedule(this)
     }
 
     /**
@@ -76,6 +86,17 @@ class RellumaApp : Application() {
                 }
                 deleteSharedPreferences("trove_prefs")
             }
+        }
+    }
+
+    private var widgetJob: Job? = null
+
+    /** Updates the home-screen widget, at most once every couple of seconds. */
+    private fun refreshWidget() {
+        widgetJob?.cancel()
+        widgetJob = appScope.launch {
+            delay(2_000)
+            runCatching { RellumaWidget().updateAll(this@RellumaApp) }
         }
     }
 

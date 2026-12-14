@@ -95,6 +95,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -141,6 +144,10 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         vm.importUris(uris)
+    }
+    val searchFocus = remember { FocusRequester() }
+    LaunchedEffect(vm.searchFocus) {
+        if (vm.searchFocus > 0) runCatching { searchFocus.requestFocus() }
     }
     val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { vm.setQuery(it) }
@@ -206,7 +213,7 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                 } catch (e: ActivityNotFoundException) {
                     vm.toast("Voice search isn't available on this phone")
                 }
-            })
+            }, focus = searchFocus)
             FilterRow(
                 ui = ui,
                 filters = filters,
@@ -447,11 +454,11 @@ private fun SortButton(sort: SortMode, onPick: (SortMode) -> Unit) {
 // ---------------- search & filters ----------------
 
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit, onVoice: () -> Unit) {
+private fun SearchField(query: String, onChange: (String) -> Unit, onVoice: () -> Unit, focus: FocusRequester) {
     OutlinedTextField(
         value = query,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).focusRequester(focus),
         placeholder = { Text("Search titles, captions, notes, tags") },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = {

@@ -3,4 +3,5 @@
     <string name="app_name">Relluma</string>
     <string name="share_label">Save to Relluma</string>
     <string name="capture_label">Relluma link capture</string>
+    <string name="widget_description">Paste a link, search, and see your latest saves and today\'s rediscover pick.</string>
 </resources>

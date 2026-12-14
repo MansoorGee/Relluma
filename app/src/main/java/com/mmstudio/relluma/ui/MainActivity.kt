@@ -1,5 +1,6 @@
 package com.mmstudio.relluma.ui
 
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,13 +36,45 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
+    /** Set by the widget's "Paste link"; the clipboard can only be read once the window has focus. */
+    private var pendingPaste = false
+
     private fun handleIntent(i: Intent?) {
         val id = i?.getLongExtra(EXTRA_ITEM_ID, -1L) ?: -1L
         if (id > 0) vm.openDetail(id)
+        when (i?.getStringExtra(EXTRA_ACTION)) {
+            ACTION_PASTE -> {
+                pendingPaste = true
+                i.removeExtra(EXTRA_ACTION)
+            }
+            ACTION_SEARCH -> {
+                vm.back()
+                vm.requestSearchFocus()
+                i.removeExtra(EXTRA_ACTION)
+            }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && pendingPaste) {
+            pendingPaste = false
+            val cm = getSystemService(ClipboardManager::class.java)
+            val text = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
+            if (text.isNullOrEmpty()) {
+                vm.toast("Copy a link first, then tap Paste link")
+            } else {
+                vm.back()
+                vm.addManual(text)
+            }
+        }
     }
 
     companion object {
         const val EXTRA_ITEM_ID = "open_item_id"
+        const val EXTRA_ACTION = "relluma_action"
+        const val ACTION_PASTE = "paste"
+        const val ACTION_SEARCH = "search"
     }
 }
 
