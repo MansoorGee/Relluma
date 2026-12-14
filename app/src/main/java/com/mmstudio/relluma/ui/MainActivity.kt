@@ -1,5 +1,7 @@
 package com.mmstudio.relluma.ui
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle

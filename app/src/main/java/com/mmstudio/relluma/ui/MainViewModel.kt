@@ -1,5 +1,7 @@
 package com.mmstudio.relluma.ui
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.app.Application
 import android.content.Context
 import android.net.Uri

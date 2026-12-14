@@ -1,5 +1,7 @@
 package com.mmstudio.relluma.widget
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap

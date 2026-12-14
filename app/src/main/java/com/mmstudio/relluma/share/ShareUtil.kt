@@ -1,5 +1,7 @@
 package com.mmstudio.relluma.share
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData

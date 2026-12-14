@@ -1,5 +1,7 @@
 package com.mmstudio.relluma.share
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle

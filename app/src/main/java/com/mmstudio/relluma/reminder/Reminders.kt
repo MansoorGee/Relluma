@@ -1,5 +1,7 @@
 package com.mmstudio.relluma.reminder
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlarmManager

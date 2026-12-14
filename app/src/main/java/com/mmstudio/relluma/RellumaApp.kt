@@ -1,5 +1,7 @@
 package com.mmstudio.relluma
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager

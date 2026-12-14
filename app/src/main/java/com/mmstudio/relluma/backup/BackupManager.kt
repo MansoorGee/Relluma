@@ -1,5 +1,7 @@
 package com.mmstudio.relluma.backup
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.content.Context
 import android.net.Uri
 import com.mmstudio.relluma.data.AppTheme
