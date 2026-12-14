@@ -411,5 +411,5 @@ private fun ThemeSwatch(theme: AppTheme, selected: Boolean, onClick: () -> Unit)
     }
 }
 
-/** Public privacy-policy page (GitHub Pages of the relluma-privacy repository). */
-const val PRIVACY_POLICY_URL = "https://mansoorgee.github.io/relluma-privacy/"
+/** Public privacy-policy page, served by GitHub Pages from privacy/index.html in this repository. */
+const val PRIVACY_POLICY_URL = "https://mansoorgee.github.io/Relluma/privacy/"
