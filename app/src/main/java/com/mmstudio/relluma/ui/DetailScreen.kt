@@ -100,6 +100,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
     val dupes = item.normUrl?.let { n -> items.filter { it.normUrl == n }.sortedByDescending { it.savedAt } }.orEmpty()
 
     var editing by remember { mutableStateOf(false) }
+    var pickCollections by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var reminderMenu by remember { mutableStateOf(false) }
     var pendingReminder by remember { mutableStateOf<Long?>(null) }
@@ -244,6 +245,19 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
                 }
             }
 
+            SectionTitle("Collections")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val mine = ui.itemCollections[item.id].orEmpty()
+                ui.collections.filter { it.id in mine }.forEach { c ->
+                    CollectionMarker(c.name) { vm.showCollection(c.id) }
+                }
+                AssistChip(
+                    onClick = { pickCollections = true },
+                    label = { Text(if (mine.isEmpty()) "Add to collection" else "Change") },
+                    leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) },
+                )
+            }
+
             SectionTitle("Tags")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item.tags.forEach { t ->
@@ -335,6 +349,16 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
         }
     }
 
+    if (pickCollections) {
+        AddToCollectionDialog(
+            itemIds = listOf(item.id),
+            collections = ui.collections,
+            itemCollections = ui.itemCollections,
+            onToggle = { cid, add -> vm.setInCollection(listOf(item.id), cid, add) },
+            onCreate = { name -> vm.createCollection(name, listOf(item.id)) },
+            onDismiss = { pickCollections = false },
+        )
+    }
     if (editing) {
         EditItemDialog(
             item = item,

@@ -52,6 +52,8 @@ For the Play Store, use **Build → Generate Signed App Bundle / APK** and choos
 - **Quick tag on share**: after "Save to Relluma", a popup offers your most-used tags, a new tag, a note and "Watch later". It closes by itself after 8 seconds if you don't touch it; the item is already saved
 - **Pin and favourites**: pin items to a "Pinned" section at the top of Home; star favourites and filter by them (long-press menu, item page, or bulk via selection)
 - **Voice search**: the mic in the search box
+- **Collections**: boards like "Edinburgh trip" (folder icon on Home). 2x2 covers from the newest items; add items from the long-press menu, multi-select or the item page; one item can be in several collections; deleting a collection keeps its items
+- **Watch-later queue**: the "Watch later (n)" chip on Home plays through those items oldest first. Open takes you to the app; when you come back it's marked as watched (with Undo). Skip, Previous, Mark watched and Remove from queue are there too
 - **Tags screen** (tag icon on Home, "Manage tags…" in the Tag filter, or Settings): every tag with its item count as a 2-column grid or a list, sorted by most used or A–Z, with search. Create tags (with a colour) before using them, rename, change colour, merge several into one, or delete (items are kept). Tags keep their colour on item pills and in the Tag filter
 - **Untagged** filter in the Home Tag menu and on the Tags screen, to find items that still need a tag
 - **Backup & Restore** (Settings): one .zip with all items, tags, notes, reminders, thumbnails, photos and settings. Restore merges and skips duplicates; works across phones and App IDs

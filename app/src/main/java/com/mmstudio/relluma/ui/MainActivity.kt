@@ -59,6 +59,8 @@ fun RellumaRoot(vm: MainViewModel) {
             is Screen.Detail -> DetailScreen(vm, s.id, snackbar)
             Screen.Settings -> SettingsScreen(vm, snackbar)
             Screen.Tags -> TagsScreen(vm, snackbar)
+            Screen.Collections -> CollectionsScreen(vm, snackbar)
+            Screen.Queue -> QueueScreen(vm, snackbar)
         }
     }
 }

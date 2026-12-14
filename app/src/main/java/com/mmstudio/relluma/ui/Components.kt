@@ -52,6 +52,7 @@ import androidx.compose.ui.text.AnnotatedString
 import android.widget.Toast
 import com.mmstudio.relluma.util.Fmt
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.StarBorder
@@ -466,6 +467,7 @@ fun ItemActionsSheet(
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onDetails: () -> Unit,
+    onCollection: () -> Unit,
     onShare: () -> Unit,
     onStatus: (Status) -> Unit,
     onPin: () -> Unit,
@@ -545,6 +547,12 @@ fun ItemActionsSheet(
                 leadingContent = { Icon(Icons.Filled.Edit, null) },
                 colors = colors,
                 modifier = Modifier.clickable(onClick = onEdit),
+            )
+            ListItem(
+                headlineContent = { Text("Add to collection…") },
+                leadingContent = { Icon(Icons.Filled.CollectionsBookmark, null) },
+                colors = colors,
+                modifier = Modifier.clickable(onClick = onCollection),
             )
             ListItem(
                 headlineContent = { Text("Details & reminder") },

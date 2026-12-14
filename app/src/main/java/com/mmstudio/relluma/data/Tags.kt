@@ -22,3 +22,6 @@ object TagColors {
 
     fun auto(name: String): Long = PALETTE[Math.floorMod(name.trim().lowercase().hashCode(), PALETTE.size)]
 }
+
+/** A collection (board) of items, e.g. "Edinburgh trip". */
+data class CollectionRow(val id: Long, val name: String, val createdAt: Long)

@@ -16,6 +16,7 @@ import com.mmstudio.relluma.data.Prefs
 import com.mmstudio.relluma.data.Repository
 import com.mmstudio.relluma.data.SortMode
 import com.mmstudio.relluma.data.Source
+import com.mmstudio.relluma.data.CollectionRow
 import com.mmstudio.relluma.data.Status
 import com.mmstudio.relluma.data.TagRow
 import com.mmstudio.relluma.data.ViewMode
@@ -58,11 +59,23 @@ data class Filters(
     /** Only items with no tags. */
     val untagged: Boolean = false,
     val favorites: Boolean = false,
+    /** Only items in this collection. */
+    val collectionId: Long? = null,
 ) {
     val active: Boolean
         get() = query.isNotBlank() || sources.isNotEmpty() || tag != null || status != null ||
-            dateRange != null || duplicatesOnly || untagged || favorites
+            dateRange != null || duplicatesOnly || untagged || favorites || collectionId != null
 }
+
+/** A collection with its item count and up to four items for the cover. */
+data class CollectionInfo(val id: Long, val name: String, val count: Int, val cover: List<Item>)
+
+/** Tags and collections, combined so the screen state needs only one extra flow. */
+private data class Meta(
+    val tags: List<TagRow>,
+    val collections: List<CollectionRow>,
+    val memberships: Map<Long, List<Long>>,
+)
 
 /** A tag with its colour and how many items use it. */
 data class TagInfo(val name: String, val color: Long, val count: Int)
@@ -86,6 +99,10 @@ data class UiState(
     val untaggedCount: Int = 0,
     /** Tag colour by lower-case name. */
     val tagColors: Map<String, Long> = emptyMap(),
+    val collections: List<CollectionInfo> = emptyList(),
+    /** item id -> ids of the collections it is in. */
+    val itemCollections: Map<Long, Set<Long>> = emptyMap(),
+    val watchLaterCount: Int = 0,
 )
 
 sealed interface Screen {
@@ -93,6 +110,8 @@ sealed interface Screen {
     data class Detail(val id: Long) : Screen
     data object Settings : Screen
     data object Tags : Screen
+    data object Collections : Screen
+    data object Queue : Screen
 }
 
 val Item.primaryTag: String? get() = tags.minByOrNull { it.lowercase() }
@@ -118,8 +137,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     val ui: StateFlow<UiState> =
-        combine(repo.items, filters, sort, repo.loaded, repo.tags) { items, f, s, loaded, tagRows ->
-            buildState(items, f, s, loaded, tagRows)
+        combine(
+            repo.items, filters, sort, repo.loaded,
+            combine(repo.tags, repo.collections, repo.memberships) { t, c, m -> Meta(t, c, m) },
+        ) { items, f, s, loaded, meta ->
+            buildState(items, f, s, loaded, meta)
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Eagerly, UiState())
@@ -136,6 +158,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openDetail(id: Long) { screen = Screen.Detail(id) }
     fun openSettings() { screen = Screen.Settings }
     fun openTags() { screen = Screen.Tags }
+    fun openCollections() { screen = Screen.Collections }
     fun back() { screen = Screen.Home }
 
     fun toast(msg: String) { messages.tryEmit(msg) }
@@ -413,6 +436,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setTagColor(name: String, color: Long) = viewModelScope.launch { repo.setTagColor(name, color) }
 
+    // ---------- collections ----------
+    fun showCollection(id: Long) {
+        filters.value = Filters(collectionId = id)
+        screen = Screen.Home
+    }
+
+    fun clearCollectionFilter() = filters.update { it.copy(collectionId = null) }
+
+    fun createCollection(raw: String, itemIds: Collection<Long> = emptyList()) = viewModelScope.launch {
+        val name = raw.trim().take(60)
+        if (name.isEmpty()) return@launch
+        repo.createCollection(name, itemIds)
+        toast(if (itemIds.isEmpty()) "Collection \"$name\" created" else "Added to \"$name\"")
+    }
+
+    fun renameCollection(id: Long, raw: String) = viewModelScope.launch {
+        val name = raw.trim().take(60)
+        if (name.isNotEmpty()) repo.renameCollection(id, name)
+    }
+
+    fun deleteCollection(id: Long) = viewModelScope.launch {
+        repo.deleteCollection(id)
+        if (filters.value.collectionId == id) clearCollectionFilter()
+        toast("Collection deleted · items kept")
+    }
+
+    fun setInCollection(itemIds: Collection<Long>, collectionId: Long, add: Boolean) = viewModelScope.launch {
+        repo.setInCollection(itemIds, collectionId, add)
+    }
+
+    // ---------- watch-later queue ----------
+    /** Item ids in the queue, fixed when the queue is opened (oldest saved first). */
+    var queue: List<Long> by mutableStateOf(emptyList())
+        private set
+    var queuePos: Int by mutableStateOf(0)
+        private set
+
+    fun openQueue() {
+        queue = repo.items.value.filter { it.status == Status.WATCH_LATER }.sortedBy { it.savedAt }.map { it.id }
+        queuePos = 0
+        screen = Screen.Queue
+    }
+
+    fun queueNext() {
+        if (queuePos < queue.size) queuePos++
+    }
+
+    fun queuePrevious() {
+        if (queuePos > 0) queuePos--
+    }
+
+    fun setStatusQuietly(id: Long, status: Status) = viewModelScope.launch {
+        repo.items.value.firstOrNull { it.id == id }?.let { repo.update(it.copy(status = status)) }
+    }
+
     fun retryFailedPreviews() = viewModelScope.launch {
         val n = withContext(Dispatchers.IO) { relluma.db.resetFailedPreviews() }
         toast("Retrying $n previews")
@@ -431,8 +509,10 @@ private fun buildState(
     f: Filters,
     s: SortMode,
     loaded: Boolean,
-    tagRows: List<TagRow>,
+    meta: Meta,
 ): UiState {
+    val tagRows = meta.tags
+    val inCollection: Set<Long>? = f.collectionId?.let { meta.memberships[it].orEmpty().toSet() }
     val dup = items.mapNotNull { it.normUrl }.groupingBy { it }.eachCount().filterValues { it > 1 }
     val countByTag = items.flatMap { it.tags.map { t -> t.lowercase() } }.groupingBy { it }.eachCount()
     val tagInfos = tagRows
@@ -450,6 +530,7 @@ private fun buildState(
             (tag == null || item.tags.any { it.equals(tag, ignoreCase = true) }) &&
             (!f.untagged || item.tags.isEmpty()) &&
             (!f.favorites || item.favorite) &&
+            (inCollection == null || item.id in inCollection) &&
             (status == null || item.status == status) &&
             (range == null || item.savedAt in range.from..range.to) &&
             (!f.duplicatesOnly || (item.normUrl != null && dup.containsKey(item.normUrl))) &&
@@ -502,6 +583,17 @@ private fun buildState(
         tagInfos = tagInfos,
         untaggedCount = items.count { it.tags.isEmpty() },
         tagColors = tagRows.associate { it.name.lowercase() to it.color },
+        collections = run {
+            val byId = items.associateBy { it.id }
+            meta.collections.sortedBy { it.name.lowercase() }.map { c ->
+                val members = meta.memberships[c.id].orEmpty().mapNotNull { byId[it] }
+                CollectionInfo(c.id, c.name, members.size, members.take(4))
+            }
+        },
+        itemCollections = HashMap<Long, MutableSet<Long>>().also { map ->
+            meta.memberships.forEach { (cid, ids) -> ids.forEach { map.getOrPut(it) { HashSet() }.add(cid) } }
+        },
+        watchLaterCount = items.count { it.status == Status.WATCH_LATER },
     )
 }
 

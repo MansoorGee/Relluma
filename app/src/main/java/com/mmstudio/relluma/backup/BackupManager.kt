@@ -7,6 +7,7 @@ import com.mmstudio.relluma.data.Item
 import com.mmstudio.relluma.data.Prefs
 import com.mmstudio.relluma.data.SortMode
 import com.mmstudio.relluma.data.Source
+import com.mmstudio.relluma.data.CollectionRow
 import com.mmstudio.relluma.data.Status
 import com.mmstudio.relluma.data.TagColors
 import com.mmstudio.relluma.data.TagRow
@@ -110,6 +111,15 @@ object BackupManager {
                 db.allTags().forEach { t -> put(JSONObject().put("name", t.name).put("color", t.color)) }
             })
             .put("items", arr)
+            .put("collections", JSONArray().apply {
+                val index = items.withIndex().associate { (k, it) -> it.id to k }
+                val members = db.allMemberships()
+                db.allCollections().forEach { c ->
+                    val idx = JSONArray()
+                    members[c.id].orEmpty().mapNotNull { index[it] }.forEach { idx.put(it) }
+                    put(JSONObject().put("name", c.name).put("items", idx))
+                }
+            })
 
         val os = ctx.contentResolver.openOutputStream(out) ?: throw IOException("Can't write the backup file")
         ZipOutputStream(BufferedOutputStream(os)).use { zip ->
@@ -165,6 +175,8 @@ object BackupManager {
         val stamp = System.currentTimeMillis()
         val fileTargets = HashMap<String, File>() // path inside zip -> new file
         val pending = ArrayList<Pair<Item, Pair<String?, String?>>>() // item, (mediaRel, thumbRel)
+        val pendingIndex = ArrayList<Int>() // position of each pending item in the backup
+        val existingIds = HashMap<Int, Long>() // backup position -> id of an item that was already here
         val seen = HashSet<String>()
         var skipped = 0
         for (k in 0 until arr.length()) {
@@ -174,6 +186,10 @@ object BackupManager {
             val inDb = (item.normUrl != null || item.rawText != null) &&
                 db.existsNear(item.normUrl, if (item.normUrl == null) item.rawText else null, item.savedAt)
             if (inDb || !seen.add(key)) {
+                if (inDb) {
+                    db.findId(item.normUrl, if (item.normUrl == null) item.rawText else null, item.savedAt)
+                        ?.let { existingIds[k] = it }
+                }
                 skipped++
                 continue
             }
@@ -186,6 +202,7 @@ object BackupManager {
                 fileTargets[thumbRel] = File(ThumbCache.dir(ctx), "r${stamp}_${thumbRel.substringAfterLast('/')}")
             }
             pending += item to (mediaRel to thumbRel)
+            pendingIndex += k
         }
 
         // 3. Copy the files those items need.
@@ -233,7 +250,25 @@ object BackupManager {
             }
             db.addTagsIfMissing(rows)
         }
-        val added = db.insertAll(toInsert)
+        val newIds = db.insertAllReturningIds(toInsert)
+        val added = newIds.size
+
+        // Collections: re-create by name and add their items (new or already here).
+        root.optJSONArray("collections")?.let { ca ->
+            val idAt = HashMap<Int, Long>(existingIds)
+            pendingIndex.zip(newIds).forEach { (k, id) -> idAt[k] = id }
+            val byName = db.allCollections().associateBy { it.name.lowercase() }.toMutableMap()
+            for (c in 0 until ca.length()) {
+                val co = ca.optJSONObject(c) ?: continue
+                val name = co.optString("name").trim().takeIf { it.isNotEmpty() } ?: continue
+                val colId = byName[name.lowercase()]?.id ?: db.createCollection(name).also {
+                    byName[name.lowercase()] = CollectionRow(it, name, now)
+                }
+                val idx = co.optJSONArray("items") ?: continue
+                val ids = (0 until idx.length()).mapNotNull { idAt[idx.optInt(it, -1)] }
+                if (ids.isNotEmpty()) db.setInCollection(ids, colId, true)
+            }
+        }
 
         // 5. Settings and reminders.
         root.optJSONObject("settings")?.let { s -> applySettings(prefs, s) }

@@ -20,6 +20,13 @@ class Repository(private val context: Context, val db: RellumaDb) {
     private val _tags = MutableStateFlow<List<TagRow>>(emptyList())
     val tags: StateFlow<List<TagRow>> = _tags.asStateFlow()
 
+    private val _collections = MutableStateFlow<List<CollectionRow>>(emptyList())
+    val collections: StateFlow<List<CollectionRow>> = _collections.asStateFlow()
+
+    /** collection id -> item ids (newest first). */
+    private val _memberships = MutableStateFlow<Map<Long, List<Long>>>(emptyMap())
+    val memberships: StateFlow<Map<Long, List<Long>>> = _memberships.asStateFlow()
+
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
@@ -27,6 +34,8 @@ class Repository(private val context: Context, val db: RellumaDb) {
         db.syncTags()
         _items.value = db.all()
         _tags.value = db.allTags()
+        _collections.value = db.allCollections()
+        _memberships.value = db.allMemberships()
         _loaded.value = true
     }
 
@@ -88,6 +97,29 @@ class Repository(private val context: Context, val db: RellumaDb) {
         val n = db.deleteTags(names)
         reload()
         n
+    }
+
+    // ---------- collections ----------
+    suspend fun createCollection(name: String, itemIds: Collection<Long> = emptyList()): Long = withContext(Dispatchers.IO) {
+        val id = db.createCollection(name)
+        if (itemIds.isNotEmpty()) db.setInCollection(itemIds, id, true)
+        reload()
+        id
+    }
+
+    suspend fun renameCollection(id: Long, name: String) = withContext(Dispatchers.IO) {
+        db.renameCollection(id, name)
+        reload()
+    }
+
+    suspend fun deleteCollection(id: Long) = withContext(Dispatchers.IO) {
+        db.deleteCollection(id)
+        reload()
+    }
+
+    suspend fun setInCollection(itemIds: Collection<Long>, collectionId: Long, add: Boolean) = withContext(Dispatchers.IO) {
+        db.setInCollection(itemIds, collectionId, add)
+        reload()
     }
 
     suspend fun deleteEverything() = withContext(Dispatchers.IO) {

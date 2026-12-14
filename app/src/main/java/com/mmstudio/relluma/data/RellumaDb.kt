@@ -6,7 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null, 5) {
+class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null, 6) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -38,6 +38,16 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
         db.execSQL("CREATE INDEX idx_items_norm ON $T(norm_url)")
         db.execSQL("CREATE INDEX idx_items_saved ON $T(saved_at)")
         createTagsTable(db)
+        createCollectionTables(db)
+    }
+
+    private fun createCollectionTables(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS $COLS (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created_at INTEGER NOT NULL)")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS $COL_ITEMS (collection_id INTEGER NOT NULL, item_id INTEGER NOT NULL, " +
+                "added_at INTEGER NOT NULL, PRIMARY KEY (collection_id, item_id))"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_col_items_item ON $COL_ITEMS(item_id)")
     }
 
     /** Tags live in their own table so they can exist before any item uses them, and keep a colour. */
@@ -55,6 +65,7 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
         }
         if (oldVersion < 3) upgradeTo3(db)
         if (oldVersion < 4) createTagsTable(db) // filled from existing items by syncTags()
+        if (oldVersion < 6) createCollectionTables(db)
         if (oldVersion < 5) {
             db.execSQL("ALTER TABLE $T ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE $T ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0")
@@ -129,13 +140,17 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
     fun delete(ids: Collection<Long>) {
         ids.chunked(500).forEach { chunk ->
             val ph = chunk.joinToString(",") { "?" }
-            writableDatabase.delete(T, "id IN ($ph)", chunk.map { it.toString() }.toTypedArray())
+            val args = chunk.map { it.toString() }.toTypedArray()
+            writableDatabase.delete(T, "id IN ($ph)", args)
+            writableDatabase.delete(COL_ITEMS, "item_id IN ($ph)", args)
         }
     }
 
     fun deleteEverything() {
         writableDatabase.delete(T, null, null)
         writableDatabase.delete(TAGS, null, null)
+        writableDatabase.delete(COLS, null, null)
+        writableDatabase.delete(COL_ITEMS, null, null)
     }
 
     /**
@@ -157,6 +172,20 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
             else -> return false
         }
         return cursor.use { it.moveToFirst() }
+    }
+
+    /** Id of the item with this link (or message text) saved at exactly [time], if any. */
+    fun findId(normUrl: String?, rawText: String?, time: Long): Long? {
+        val cursor = when {
+            normUrl != null -> readableDatabase.rawQuery(
+                "SELECT id FROM $T WHERE norm_url=? AND saved_at=? LIMIT 1", arrayOf(normUrl, time.toString())
+            )
+            rawText != null -> readableDatabase.rawQuery(
+                "SELECT id FROM $T WHERE url IS NULL AND raw_text=? AND saved_at=? LIMIT 1", arrayOf(rawText, time.toString())
+            )
+            else -> return null
+        }
+        return cursor.use { if (it.moveToFirst()) it.getLong(0) else null }
     }
 
     fun pendingPreviews(): List<Item> =
@@ -271,6 +300,62 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
         return changed
     }
 
+    // ------------------------------------------------------------ collections
+
+    fun allCollections(): List<CollectionRow> =
+        readableDatabase.rawQuery("SELECT id, name, created_at FROM $COLS", null).use { c ->
+            val out = ArrayList<CollectionRow>(c.count)
+            while (c.moveToNext()) out.add(CollectionRow(c.getLong(0), c.getString(1), c.getLong(2)))
+            out
+        }
+
+    /** collection id -> item ids, newest additions first. */
+    fun allMemberships(): Map<Long, List<Long>> {
+        val out = LinkedHashMap<Long, MutableList<Long>>()
+        readableDatabase.rawQuery("SELECT collection_id, item_id FROM $COL_ITEMS ORDER BY added_at DESC", null).use { c ->
+            while (c.moveToNext()) out.getOrPut(c.getLong(0)) { ArrayList() }.add(c.getLong(1))
+        }
+        return out
+    }
+
+    fun createCollection(name: String): Long =
+        writableDatabase.insert(COLS, null, ContentValues().apply {
+            put("name", name)
+            put("created_at", System.currentTimeMillis())
+        })
+
+    fun renameCollection(id: Long, name: String) {
+        writableDatabase.update(COLS, ContentValues().apply { put("name", name) }, "id=?", arrayOf(id.toString()))
+    }
+
+    /** Deletes the collection only; its items stay. */
+    fun deleteCollection(id: Long) {
+        writableDatabase.delete(COL_ITEMS, "collection_id=?", arrayOf(id.toString()))
+        writableDatabase.delete(COLS, "id=?", arrayOf(id.toString()))
+    }
+
+    fun setInCollection(itemIds: Collection<Long>, collectionId: Long, add: Boolean) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val now = System.currentTimeMillis()
+            for (id in itemIds) {
+                if (add) {
+                    db.insertWithOnConflict(COL_ITEMS, null, ContentValues().apply {
+                        put("collection_id", collectionId)
+                        put("item_id", id)
+                        put("added_at", now)
+                    }, SQLiteDatabase.CONFLICT_IGNORE)
+                } else {
+                    db.delete(COL_ITEMS, "collection_id=? AND item_id=?", arrayOf(collectionId.toString(), id.toString()))
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     private fun Item.toValues() = ContentValues().apply {
         put("url", url)
         put("norm_url", normUrl)
@@ -329,5 +414,7 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
     private companion object {
         const val T = "items"
         const val TAGS = "tags"
+        const val COLS = "collections"
+        const val COL_ITEMS = "collection_items"
     }
 }

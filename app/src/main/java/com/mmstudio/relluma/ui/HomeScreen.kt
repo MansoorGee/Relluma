@@ -38,6 +38,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.LabelOff
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.InputChip
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Star
@@ -128,6 +132,7 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
     var menuId by remember { mutableStateOf<Long?>(null) }
     var editId by remember { mutableStateOf<Long?>(null) }
     var deleteId by remember { mutableStateOf<Long?>(null) }
+    var collectionFor by remember { mutableStateOf<List<Long>?>(null) }
 
     // Tap = open the link (Instagram, YouTube…). Notes have no link, so they open their page.
     val openItem: (Item) -> Unit = { item ->
@@ -156,6 +161,7 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                     onStatus = { s -> vm.setStatusFor(selection, s) },
                     onPin = { on -> vm.setPinned(selection, on) },
                     onFavorite = { on -> vm.setFavorite(selection, on) },
+                    onCollection = { collectionFor = selection.toList() },
                 )
             } else {
                 TopAppBar(
@@ -170,6 +176,7 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                         }
                     },
                     actions = {
+                        IconButton(onClick = vm::openCollections) { Icon(Icons.Filled.CollectionsBookmark, "Collections") }
                         IconButton(onClick = vm::openTags) { Icon(Icons.AutoMirrored.Filled.Label, "Tags") }
                         ViewModeButton(viewMode, vm::setViewMode)
                         SortButton(sort, vm::setSort)
@@ -277,6 +284,7 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                 onOpen = { menuId = null; openItem(item) },
                 onEdit = { menuId = null; editId = item.id },
                 onDetails = { menuId = null; vm.openDetail(item.id) },
+                onCollection = { menuId = null; collectionFor = listOf(item.id) },
                 onShare = { menuId = null; vm.share(context, listOf(item)) },
                 onStatus = { s -> vm.update(item.copy(status = s)) },
                 onPin = { menuId = null; vm.setPinned(listOf(item.id), !item.pinned) },
@@ -298,6 +306,16 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                 onSave = { vm.update(it); editId = null },
             )
         }
+    }
+    collectionFor?.let { ids ->
+        AddToCollectionDialog(
+            itemIds = ids,
+            collections = ui.collections,
+            itemCollections = ui.itemCollections,
+            onToggle = { cid, add -> vm.setInCollection(ids, cid, add) },
+            onCreate = { name -> vm.createCollection(name, ids) },
+            onDismiss = { collectionFor = null },
+        )
     }
     deleteId?.let { id ->
         ConfirmDialog(
@@ -345,6 +363,7 @@ private fun SelectionBar(
     onStatus: (Status) -> Unit,
     onPin: (Boolean) -> Unit,
     onFavorite: (Boolean) -> Unit,
+    onCollection: () -> Unit,
 ) {
     var more by remember { mutableStateOf(false) }
     TopAppBar(
@@ -375,6 +394,9 @@ private fun SelectionBar(
                         onClick = { onFavorite(true); more = false })
                     DropdownMenuItem(text = { Text("Remove from favourites") }, leadingIcon = { Icon(Icons.Outlined.StarBorder, null) },
                         onClick = { onFavorite(false); more = false })
+                    HorizontalDivider()
+                    DropdownMenuItem(text = { Text("Add to collection…") }, leadingIcon = { Icon(Icons.Filled.CollectionsBookmark, null) },
+                        onClick = { onCollection(); more = false })
                 }
             }
         },
@@ -471,6 +493,27 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Active collection
+        filters.collectionId?.let { cid ->
+            val name = ui.collections.firstOrNull { it.id == cid }?.name ?: "Collection"
+            InputChip(
+                selected = true,
+                onClick = vm::clearCollectionFilter,
+                label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Filled.CollectionsBookmark, null, Modifier.size(16.dp)) },
+                trailingIcon = { Icon(Icons.Filled.Close, "Leave collection", Modifier.size(16.dp)) },
+            )
+        }
+
+        // Watch-later queue
+        if (ui.watchLaterCount > 0) {
+            AssistChip(
+                onClick = vm::openQueue,
+                label = { Text("Watch later (${ui.watchLaterCount})") },
+                leadingIcon = { Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp)) },
+            )
+        }
+
         // Source
         val srcLabel = when (filters.sources.size) {
             0 -> "Source"
