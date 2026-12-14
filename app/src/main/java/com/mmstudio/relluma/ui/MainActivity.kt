@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
             val cm = getSystemService(ClipboardManager::class.java)
             val text = cm?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
             if (text.isNullOrEmpty()) {
-                vm.toast("Copy a link first, then tap Paste link")
+                vm.toast(tr("Copy a link first, then tap Paste link"))
             } else {
                 vm.back()
                 vm.addManual(text)
@@ -86,6 +86,10 @@ fun RellumaRoot(vm: MainViewModel) {
         vm.messages.collect { snackbar.showSnackbar(it) }
     }
     val ui by vm.ui.collectAsStateWithLifecycle()
+    if (vm.showOnboarding) {
+        OnboardingScreen(vm)
+        return
+    }
     CompositionLocalProvider(LocalTagColors provides ui.tagColors) {
         when (val s = vm.screen) {
             Screen.Home -> HomeScreen(vm, gridState, snackbar)

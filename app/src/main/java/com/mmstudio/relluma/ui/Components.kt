@@ -2,6 +2,8 @@
 
 package com.mmstudio.relluma.ui
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
@@ -200,8 +202,8 @@ fun ItemPills(item: Item, dupCount: Int, maxTags: Int = 3) {
     if (!hasAny) return
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item.status.icon()?.let { Pill(item.status.label, MaterialTheme.colorScheme.primary, it) }
-        if (dupCount > 1) Pill("Saved ×$dupCount", MaterialTheme.colorScheme.tertiary, Icons.Filled.ContentCopy)
-        if (item.reminderAt != null) Pill("Reminder", MaterialTheme.colorScheme.tertiary, Icons.Filled.NotificationsActive)
+        if (dupCount > 1) Pill(tr("Saved ×{0}", dupCount), MaterialTheme.colorScheme.tertiary, Icons.Filled.ContentCopy)
+        if (item.reminderAt != null) Pill(tr("Reminder"), MaterialTheme.colorScheme.tertiary, Icons.Filled.NotificationsActive)
         item.tags.take(maxTags).forEach { Pill("#$it", tagColor(it)) }
         if (item.tags.size > maxTags) Pill("+${item.tags.size - maxTags}", MaterialTheme.colorScheme.secondary)
     }
@@ -213,7 +215,7 @@ fun SelectedMark(modifier: Modifier = Modifier) {
         modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Filled.CheckCircle, "Selected", tint = Color.White, modifier = Modifier.size(30.dp))
+        Icon(Icons.Filled.CheckCircle, tr("Selected"), tint = Color.White, modifier = Modifier.size(30.dp))
     }
 }
 
@@ -246,7 +248,7 @@ fun TagEditor(tags: List<String>, allTags: List<String>, onChange: (List<String>
                         selected = true,
                         onClick = { onChange(tags - t) },
                         label = { Text(t) },
-                        trailingIcon = { Icon(Icons.Filled.Close, "Remove $t", Modifier.size(16.dp)) },
+                        trailingIcon = { Icon(Icons.Filled.Close, tr("Remove {0}", t), Modifier.size(16.dp)) },
                     )
                 }
             }
@@ -261,12 +263,12 @@ fun TagEditor(tags: List<String>, allTags: List<String>, onChange: (List<String>
                     input = v
                 }
             },
-            label = { Text("Add a tag") },
+            label = { Text(tr("Add a tag")) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit() }),
             trailingIcon = {
-                IconButton(onClick = { commit() }, enabled = input.isNotBlank()) { Icon(Icons.Filled.Add, "Add tag") }
+                IconButton(onClick = { commit() }, enabled = input.isNotBlank()) { Icon(Icons.Filled.Add, tr("Add tag")) }
             },
             modifier = Modifier.fillMaxWidth(),
         )
@@ -293,21 +295,21 @@ fun EditItemDialog(item: Item, allTags: List<String>, onDismiss: () -> Unit, onS
     var tags by remember { mutableStateOf(item.tags) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit item") },
+        title = { Text(tr("Edit item")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = title, onValueChange = { title = it },
-                    label = { Text("Title") }, modifier = Modifier.fillMaxWidth(), maxLines = 3,
+                    label = { Text(tr("Title")) }, modifier = Modifier.fillMaxWidth(), maxLines = 3,
                     placeholder = { Text(item.displayTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
                     value = summary, onValueChange = { summary = it },
-                    label = { Text("Summary / notes") }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
+                    label = { Text(tr("Summary / notes")) }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
                 )
                 Spacer(Modifier.height(14.dp))
-                Text("Tags", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Tags"), style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(6.dp))
                 TagEditor(tags, allTags) { tags = it }
             }
@@ -326,9 +328,9 @@ fun EditItemDialog(item: Item, allTags: List<String>, onDismiss: () -> Unit, onS
                         tags = tags,
                     )
                 )
-            }) { Text("Save") }
+            }) { Text(tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -344,7 +346,7 @@ fun BulkTagDialog(
     var tags by remember { mutableStateOf(listOf<String>()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tag $count item${if (count == 1) "" else "s"}") },
+        title = { Text(if (count == 1) tr("Tag 1 item") else tr("Tag {0} items", count)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 TagEditor(tags, allTags) { tags = it }
@@ -352,7 +354,7 @@ fun BulkTagDialog(
                     Spacer(Modifier.height(16.dp))
                     HorizontalDivider()
                     Spacer(Modifier.height(10.dp))
-                    Text("Tap to remove from the selected items", style = MaterialTheme.typography.labelMedium)
+                    Text(tr("Tap to remove from the selected items"), style = MaterialTheme.typography.labelMedium)
                     Spacer(Modifier.height(6.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         existingOnSelection.forEach { t ->
@@ -360,7 +362,7 @@ fun BulkTagDialog(
                                 selected = false,
                                 onClick = { onRemove(t) },
                                 label = { Text(t) },
-                                trailingIcon = { Icon(Icons.Filled.Close, "Remove $t", Modifier.size(16.dp)) },
+                                trailingIcon = { Icon(Icons.Filled.Close, tr("Remove {0}", t), Modifier.size(16.dp)) },
                             )
                         }
                     }
@@ -368,9 +370,9 @@ fun BulkTagDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = tags.isNotEmpty(), onClick = { onAdd(tags) }) { Text("Add tags") }
+            TextButton(enabled = tags.isNotEmpty(), onClick = { onAdd(tags) }) { Text(tr("Add tags")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
     )
 }
 
@@ -379,12 +381,12 @@ fun AddDialog(onDismiss: () -> Unit, onSave: (String) -> Unit, onImport: () -> U
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add to Relluma") },
+        title = { Text(tr("Add to Relluma")) },
         text = {
             Column {
                 OutlinedTextField(
                     value = text, onValueChange = { text = it },
-                    label = { Text("Paste a link or write a note") },
+                    label = { Text(tr("Paste a link or write a note")) },
                     minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(16.dp))
@@ -393,20 +395,20 @@ fun AddDialog(onDismiss: () -> Unit, onSave: (String) -> Unit, onImport: () -> U
                 OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Filled.UploadFile, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Import WhatsApp chat export")
+                    Text(tr("Import WhatsApp chat export"))
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Pick the .txt or .zip made by WhatsApp's Export chat. Items you already have are skipped.",
+                    tr("Pick the .txt or .zip made by WhatsApp's Export chat. Items you already have are skipped."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
         confirmButton = {
-            TextButton(enabled = text.isNotBlank(), onClick = { onSave(text) }) { Text("Save") }
+            TextButton(enabled = text.isNotBlank(), onClick = { onSave(text) }) { Text(tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -425,7 +427,7 @@ fun ConfirmDialog(
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(confirmLabel, color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -494,7 +496,7 @@ fun ItemActionsSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "${item.source.label} · saved ${Fmt.full(item.savedAt)}",
+                        tr("{0} · saved {1}", item.source.label, Fmt.full(item.savedAt)),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -519,14 +521,14 @@ fun ItemActionsSheet(
             val colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             if (item.url != null || item.localPath != null) {
                 ListItem(
-                    headlineContent = { Text(if (item.url != null) "Open link" else "Open file") },
+                    headlineContent = { Text(if (item.url != null) tr("Open link") else tr("Open file")) },
                     leadingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) },
                     colors = colors,
                     modifier = Modifier.clickable(onClick = onOpen),
                 )
             }
             ListItem(
-                headlineContent = { Text(if (item.favorite) "Remove from favourites" else "Add to favourites") },
+                headlineContent = { Text(if (item.favorite) tr("Remove from favourites") else tr("Add to favourites")) },
                 leadingContent = {
                     Icon(
                         if (item.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder, null,
@@ -537,57 +539,57 @@ fun ItemActionsSheet(
                 modifier = Modifier.clickable(onClick = onFavorite),
             )
             ListItem(
-                headlineContent = { Text(if (item.pinned) "Unpin" else "Pin to top") },
+                headlineContent = { Text(if (item.pinned) tr("Unpin") else tr("Pin to top")) },
                 leadingContent = { Icon(if (item.pinned) Icons.Outlined.PushPin else Icons.Filled.PushPin, null) },
                 colors = colors,
                 modifier = Modifier.clickable(onClick = onPin),
             )
             ListItem(
-                headlineContent = { Text("Edit title, summary & tags") },
+                headlineContent = { Text(tr("Edit title, summary & tags")) },
                 leadingContent = { Icon(Icons.Filled.Edit, null) },
                 colors = colors,
                 modifier = Modifier.clickable(onClick = onEdit),
             )
             ListItem(
-                headlineContent = { Text("Add to collection…") },
+                headlineContent = { Text(tr("Add to collection…")) },
                 leadingContent = { Icon(Icons.Filled.CollectionsBookmark, null) },
                 colors = colors,
                 modifier = Modifier.clickable(onClick = onCollection),
             )
             ListItem(
-                headlineContent = { Text("Details & reminder") },
-                supportingContent = { Text("Full caption, reminder, refresh preview") },
+                headlineContent = { Text(tr("Details & reminder")) },
+                supportingContent = { Text(tr("Full caption, reminder, refresh preview")) },
                 leadingContent = { Icon(Icons.Filled.Info, null) },
                 colors = colors,
                 modifier = Modifier.clickable(onClick = onDetails),
             )
             item.url?.let { url ->
                 ListItem(
-                    headlineContent = { Text("Copy link") },
+                    headlineContent = { Text(tr("Copy link")) },
                     leadingContent = { Icon(Icons.Filled.ContentCopy, null) },
                     colors = colors,
                     modifier = Modifier.clickable {
                         clipboard.setText(AnnotatedString(url))
-                        Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, tr("Link copied"), Toast.LENGTH_SHORT).show()
                         onDismiss()
                     },
                 )
             }
             ListItem(
-                headlineContent = { Text("Share") },
+                headlineContent = { Text(tr("Share")) },
                 leadingContent = { Icon(Icons.Filled.Share, null) },
                 colors = colors,
                 modifier = Modifier.clickable(onClick = onShare),
             )
             ListItem(
-                headlineContent = { Text("Select multiple") },
-                supportingContent = { Text("Tag, share or delete several at once") },
+                headlineContent = { Text(tr("Select multiple")) },
+                supportingContent = { Text(tr("Tag, share or delete several at once")) },
                 leadingContent = { Icon(Icons.Filled.CheckBox, null) },
                 colors = colors,
                 modifier = Modifier.clickable(onClick = onSelect),
             )
             ListItem(
-                headlineContent = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                headlineContent = { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) },
                 leadingContent = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
                 colors = colors,
                 modifier = Modifier.clickable(onClick = onDelete),

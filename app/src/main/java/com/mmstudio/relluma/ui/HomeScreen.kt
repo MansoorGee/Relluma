@@ -2,6 +2,8 @@
 
 package com.mmstudio.relluma.ui
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -174,20 +176,20 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                 TopAppBar(
                     title = {
                         Column {
-                            Text("Relluma", fontWeight = FontWeight.Bold)
+                            Text(tr("Relluma"), fontWeight = FontWeight.Bold)
                             Text(
-                                if (filters.active) "${ui.shown} of ${ui.total} items" else "${ui.total} items",
+                                if (filters.active) tr("{0} of {1} items", ui.shown, ui.total) else "${ui.total} items",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     },
                     actions = {
-                        IconButton(onClick = vm::openCollections) { Icon(Icons.Filled.CollectionsBookmark, "Collections") }
-                        IconButton(onClick = vm::openTags) { Icon(Icons.AutoMirrored.Filled.Label, "Tags") }
+                        IconButton(onClick = vm::openCollections) { Icon(Icons.Filled.CollectionsBookmark, tr("Collections")) }
+                        IconButton(onClick = vm::openTags) { Icon(Icons.AutoMirrored.Filled.Label, tr("Tags")) }
                         ViewModeButton(viewMode, vm::setViewMode)
                         SortButton(sort, vm::setSort)
-                        IconButton(onClick = vm::openSettings) { Icon(Icons.Filled.Settings, "Settings") }
+                        IconButton(onClick = vm::openSettings) { Icon(Icons.Filled.Settings, tr("Settings")) }
                     },
                 )
             }
@@ -195,7 +197,7 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
         floatingActionButton = {
             if (!selecting) {
                 ExtendedFloatingActionButton(
-                    text = { Text("Add") },
+                    text = { Text(tr("Add")) },
                     icon = { Icon(Icons.Filled.Add, null) },
                     onClick = { showAdd = true },
                 )
@@ -207,11 +209,12 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
             SearchField(filters.query, vm::setQuery, onVoice = {
                 val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search Relluma")
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, tr("Search Relluma"))
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, com.mmstudio.relluma.i18n.I18n.locale.toLanguageTag())
                 try {
                     voiceLauncher.launch(intent)
                 } catch (e: ActivityNotFoundException) {
-                    vm.toast("Voice search isn't available on this phone")
+                    vm.toast(tr("Voice search isn't available on this phone"))
                 }
             }, focus = searchFocus)
             FilterRow(
@@ -223,7 +226,7 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
             if (importing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
             progress?.let { (done, total) ->
                 Text(
-                    "Fetching previews… $done / $total",
+                    tr("Fetching previews… {0} / {1}", done, total),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
@@ -260,9 +263,9 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
     if (confirmDelete) {
         val n = selection.size
         ConfirmDialog(
-            title = "Delete $n item${if (n == 1) "" else "s"}?",
-            message = "They'll be removed from Relluma. Your WhatsApp chat isn't touched.",
-            confirmLabel = "Delete",
+            title = if (n == 1) tr("Delete 1 item?") else tr("Delete {0} items?", n),
+            message = tr("They'll be removed from Relluma. Your WhatsApp chat isn't touched."),
+            confirmLabel = tr("Delete"),
             onDismiss = { confirmDelete = false },
             onConfirm = { vm.delete(selection); confirmDelete = false },
         )
@@ -326,9 +329,9 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
     }
     deleteId?.let { id ->
         ConfirmDialog(
-            title = "Delete this item?",
-            message = "It will be removed from Relluma. Your WhatsApp chat isn't touched.",
-            confirmLabel = "Delete",
+            title = tr("Delete this item?"),
+            message = tr("It will be removed from Relluma. Your WhatsApp chat isn't touched."),
+            confirmLabel = tr("Delete"),
             onDismiss = { deleteId = null },
             onConfirm = { deleteId = null; vm.delete(listOf(id)) },
         )
@@ -346,12 +349,12 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                         if (s != null) vm.setCustomRange(s, state.selectedEndDateMillis ?: s)
                         showRangePicker = false
                     },
-                ) { Text("Apply") }
+                ) { Text(tr("Apply")) }
             },
-            dismissButton = { TextButton(onClick = { showRangePicker = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showRangePicker = false }) { Text(tr("Cancel")) } },
         ) {
             DateRangePicker(state = state, modifier = Modifier.weight(1f), title = {
-                Text("Saved between", Modifier.padding(start = 24.dp, top = 16.dp))
+                Text(tr("Saved between"), Modifier.padding(start = 24.dp, top = 16.dp))
             })
         }
     }
@@ -375,34 +378,34 @@ private fun SelectionBar(
     var more by remember { mutableStateOf(false) }
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Cancel selection") } },
+        navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, tr("Cancel selection")) } },
         title = { Text("$count selected") },
         actions = {
-            IconButton(onClick = onSelectAll) { Icon(Icons.Filled.SelectAll, "Select all") }
-            IconButton(onClick = onTag) { Icon(Icons.AutoMirrored.Filled.Label, "Tag") }
-            IconButton(onClick = onShare) { Icon(Icons.Filled.Share, "Share") }
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete") }
+            IconButton(onClick = onSelectAll) { Icon(Icons.Filled.SelectAll, tr("Select all")) }
+            IconButton(onClick = onTag) { Icon(Icons.AutoMirrored.Filled.Label, tr("Tag")) }
+            IconButton(onClick = onShare) { Icon(Icons.Filled.Share, tr("Share")) }
+            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, tr("Delete")) }
             Box {
-                IconButton(onClick = { more = true }) { Icon(Icons.Filled.MoreVert, "More") }
+                IconButton(onClick = { more = true }) { Icon(Icons.Filled.MoreVert, tr("More")) }
                 DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                     Status.entries.forEach { s ->
                         DropdownMenuItem(
-                            text = { Text(if (s == Status.NONE) "Clear status" else "Mark as ${s.label}") },
+                            text = { Text(if (s == Status.NONE) tr("Clear status") else tr("Mark as {0}", s.label)) },
                             leadingIcon = { s.icon()?.let { Icon(it, null) } },
                             onClick = { onStatus(s); more = false },
                         )
                     }
                     HorizontalDivider()
-                    DropdownMenuItem(text = { Text("Pin to top") }, leadingIcon = { Icon(Icons.Filled.PushPin, null) },
+                    DropdownMenuItem(text = { Text(tr("Pin to top")) }, leadingIcon = { Icon(Icons.Filled.PushPin, null) },
                         onClick = { onPin(true); more = false })
-                    DropdownMenuItem(text = { Text("Unpin") }, leadingIcon = { Icon(Icons.Outlined.PushPin, null) },
+                    DropdownMenuItem(text = { Text(tr("Unpin")) }, leadingIcon = { Icon(Icons.Outlined.PushPin, null) },
                         onClick = { onPin(false); more = false })
-                    DropdownMenuItem(text = { Text("Add to favourites") }, leadingIcon = { Icon(Icons.Filled.Star, null) },
+                    DropdownMenuItem(text = { Text(tr("Add to favourites")) }, leadingIcon = { Icon(Icons.Filled.Star, null) },
                         onClick = { onFavorite(true); more = false })
-                    DropdownMenuItem(text = { Text("Remove from favourites") }, leadingIcon = { Icon(Icons.Outlined.StarBorder, null) },
+                    DropdownMenuItem(text = { Text(tr("Remove from favourites")) }, leadingIcon = { Icon(Icons.Outlined.StarBorder, null) },
                         onClick = { onFavorite(false); more = false })
                     HorizontalDivider()
-                    DropdownMenuItem(text = { Text("Add to collection…") }, leadingIcon = { Icon(Icons.Filled.CollectionsBookmark, null) },
+                    DropdownMenuItem(text = { Text(tr("Add to collection…")) }, leadingIcon = { Icon(Icons.Filled.CollectionsBookmark, null) },
                         onClick = { onCollection(); more = false })
                 }
             }
@@ -414,7 +417,7 @@ private fun SelectionBar(
 private fun ViewModeButton(mode: ViewMode, onPick: (ViewMode) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(mode.icon(), "View: ${mode.label}") }
+        IconButton(onClick = { open = true }) { Icon(mode.icon(), tr("View: {0}", mode.label)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             ViewMode.entries.forEach { m ->
                 DropdownMenuItem(
@@ -432,10 +435,10 @@ private fun ViewModeButton(mode: ViewMode, onPick: (ViewMode) -> Unit) {
 private fun SortButton(sort: SortMode, onPick: (SortMode) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort: ${sort.label}") }
+        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Filled.Sort, tr("Sort: {0}", sort.label)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text(
-                "Sort by",
+                tr("Sort by"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -459,13 +462,13 @@ private fun SearchField(query: String, onChange: (String) -> Unit, onVoice: () -
         value = query,
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).focusRequester(focus),
-        placeholder = { Text("Search titles, captions, notes, tags") },
+        placeholder = { Text(tr("Search titles, captions, notes, tags")) },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = {
             if (query.isNotEmpty()) {
-                IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, "Clear search") }
+                IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Close, tr("Clear search")) }
             } else {
-                IconButton(onClick = onVoice) { Icon(Icons.Filled.Mic, "Voice search", tint = MaterialTheme.colorScheme.primary) }
+                IconButton(onClick = onVoice) { Icon(Icons.Filled.Mic, tr("Voice search"), tint = MaterialTheme.colorScheme.primary) }
             }
         },
         singleLine = true,
@@ -502,13 +505,13 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
     ) {
         // Active collection
         filters.collectionId?.let { cid ->
-            val name = ui.collections.firstOrNull { it.id == cid }?.name ?: "Collection"
+            val name = ui.collections.firstOrNull { it.id == cid }?.name ?: tr("Collection")
             InputChip(
                 selected = true,
                 onClick = vm::clearCollectionFilter,
                 label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Filled.CollectionsBookmark, null, Modifier.size(16.dp)) },
-                trailingIcon = { Icon(Icons.Filled.Close, "Leave collection", Modifier.size(16.dp)) },
+                trailingIcon = { Icon(Icons.Filled.Close, tr("Leave collection"), Modifier.size(16.dp)) },
             )
         }
 
@@ -516,19 +519,19 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
         if (ui.watchLaterCount > 0) {
             AssistChip(
                 onClick = vm::openQueue,
-                label = { Text("Watch later (${ui.watchLaterCount})") },
+                label = { Text(tr("Watch later ({0})", ui.watchLaterCount)) },
                 leadingIcon = { Icon(Icons.Filled.PlayArrow, null, Modifier.size(16.dp)) },
             )
         }
 
         // Source
         val srcLabel = when (filters.sources.size) {
-            0 -> "Source"
+            0 -> tr("Source")
             1 -> filters.sources.first().label
             else -> "${filters.sources.size} sources"
         }
         DropChip(srcLabel, filters.sources.isNotEmpty()) { close ->
-            DropdownMenuItem(text = { Text("All sources") }, onClick = { vm.clearSources(); close() })
+            DropdownMenuItem(text = { Text(tr("All sources")) }, onClick = { vm.clearSources(); close() })
             HorizontalDivider()
             Source.entries.filter { (ui.sourceCounts[it] ?: 0) > 0 }.forEach { s ->
                 DropdownMenuItem(
@@ -542,18 +545,18 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
 
         // Tag
         val tagLabel = when {
-            filters.untagged -> "Untagged"
+            filters.untagged -> tr("Untagged")
             filters.tag != null -> "#${filters.tag}"
-            else -> "Tag"
+            else -> tr("Tag")
         }
         DropChip(tagLabel, filters.tag != null || filters.untagged) { close ->
             DropdownMenuItem(
-                text = { Text("Any tag") },
+                text = { Text(tr("Any tag")) },
                 trailingIcon = { if (filters.tag == null && !filters.untagged) Icon(Icons.Filled.Check, null) },
                 onClick = { vm.setTag(null); close() },
             )
             DropdownMenuItem(
-                text = { Text("Untagged  (${ui.untaggedCount})") },
+                text = { Text(tr("Untagged  ({0})", ui.untaggedCount)) },
                 leadingIcon = { Icon(Icons.Filled.LabelOff, null) },
                 trailingIcon = { if (filters.untagged) Icon(Icons.Filled.Check, null) },
                 onClick = { vm.setUntagged(); close() },
@@ -561,7 +564,7 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
             HorizontalDivider()
             if (ui.tagInfos.isEmpty()) {
                 Text(
-                    "No tags yet. Long-press items to tag them.",
+                    tr("No tags yet. Long-press items to tag them."),
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
@@ -578,15 +581,15 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
             }
             HorizontalDivider()
             DropdownMenuItem(
-                text = { Text("Manage tags…") },
+                text = { Text(tr("Manage tags…")) },
                 leadingIcon = { Icon(Icons.Filled.Tune, null) },
                 onClick = { close(); vm.openTags() },
             )
         }
 
         // Status
-        DropChip(filters.status?.label ?: "Status", filters.status != null) { close ->
-            DropdownMenuItem(text = { Text("Any status") }, onClick = { vm.setStatus(null); close() })
+        DropChip(filters.status?.label ?: tr("Status"), filters.status != null) { close ->
+            DropdownMenuItem(text = { Text(tr("Any status")) }, onClick = { vm.setStatus(null); close() })
             Status.entries.forEach { s ->
                 DropdownMenuItem(
                     text = { Text(s.label) },
@@ -598,8 +601,8 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
         }
 
         // Date
-        DropChip(filters.dateRange?.label ?: "Date saved", filters.dateRange != null) { close ->
-            DropdownMenuItem(text = { Text("Any time") }, onClick = { vm.setDatePreset(null); close() })
+        DropChip(filters.dateRange?.label ?: tr("Date saved"), filters.dateRange != null) { close ->
+            DropdownMenuItem(text = { Text(tr("Any time")) }, onClick = { vm.setDatePreset(null); close() })
             DatePreset.entries.forEach { p ->
                 DropdownMenuItem(
                     text = { Text(p.label) },
@@ -607,14 +610,14 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
                     onClick = { vm.setDatePreset(p); close() },
                 )
             }
-            DropdownMenuItem(text = { Text("Custom range…") }, onClick = { close(); onCustomRange() })
+            DropdownMenuItem(text = { Text(tr("Custom range…")) }, onClick = { close(); onCustomRange() })
         }
 
         // Favourites
         FilterChip(
             selected = filters.favorites,
             onClick = vm::toggleFavorites,
-            label = { Text("Favourites") },
+            label = { Text(tr("Favourites")) },
             leadingIcon = { Icon(if (filters.favorites) Icons.Filled.Star else Icons.Outlined.StarBorder, null, Modifier.size(16.dp)) },
         )
 
@@ -623,13 +626,13 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
             FilterChip(
                 selected = filters.duplicatesOnly,
                 onClick = vm::toggleDuplicates,
-                label = { Text("Duplicates") },
+                label = { Text(tr("Duplicates")) },
                 leadingIcon = { Icon(Icons.Filled.ContentCopy, null, Modifier.size(16.dp)) },
             )
         }
 
         if (filters.active) {
-            TextButton(onClick = vm::clearFilters) { Text("Clear all") }
+            TextButton(onClick = vm::clearFilters) { Text(tr("Clear all")) }
         }
     }
 }
@@ -757,11 +760,11 @@ private fun ListRow(
                     )
                     if (item.pinned) {
                         Spacer(Modifier.width(6.dp))
-                        Icon(Icons.Filled.PushPin, "Pinned", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Filled.PushPin, tr("Pinned"), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
                     }
                     if (item.favorite) {
                         Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Filled.Star, "Favourite", tint = Color(0xFFF5B700), modifier = Modifier.size(15.dp))
+                        Icon(Icons.Filled.Star, tr("Favourite"), tint = Color(0xFFF5B700), modifier = Modifier.size(15.dp))
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -810,8 +813,8 @@ private fun GridTile(
                         .padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (item.pinned) Icon(Icons.Filled.PushPin, "Pinned", tint = Color.White, modifier = Modifier.size(12.dp))
-                    if (item.favorite) Icon(Icons.Filled.Star, "Favourite", tint = Color(0xFFF5B700), modifier = Modifier.size(12.dp))
+                    if (item.pinned) Icon(Icons.Filled.PushPin, tr("Pinned"), tint = Color.White, modifier = Modifier.size(12.dp))
+                    if (item.favorite) Icon(Icons.Filled.Star, tr("Favourite"), tint = Color(0xFFF5B700), modifier = Modifier.size(12.dp))
                     if (statusIcon != null) Icon(statusIcon, item.status.label, tint = Color.White, modifier = Modifier.size(12.dp))
                     if (item.tags.isNotEmpty()) {
                         Icon(Icons.AutoMirrored.Filled.Label, null, tint = Color.White, modifier = Modifier.size(12.dp))
@@ -866,13 +869,13 @@ private fun RediscoverCard(item: Item, onOpen: () -> Unit, onLong: () -> Unit, o
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
                 Text(
-                    "Saved ${Fmt.full(item.savedAt)}",
+                    tr("Saved {0}", Fmt.full(item.savedAt)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.75f),
                 )
             }
             IconButton(onClick = onShuffle) {
-                Icon(Icons.Filled.Shuffle, "Show another", tint = MaterialTheme.colorScheme.onTertiaryContainer)
+                Icon(Icons.Filled.Shuffle, tr("Show another"), tint = MaterialTheme.colorScheme.onTertiaryContainer)
             }
         }
     }
@@ -889,20 +892,20 @@ private fun EmptyState(onImport: () -> Unit, onAdd: () -> Unit) {
     ) {
         Icon(Icons.Filled.Bookmarks, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
         Spacer(Modifier.height(12.dp))
-        Text("Welcome to Relluma", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(tr("Welcome to Relluma"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(
-            "Rediscover what matters.",
+            tr("Rediscover what matters."),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "1. In WhatsApp, open your chat with yourself\n" +
-                "2. Tap ⋮ → More → Export chat\n" +
-                "3. Choose \"Save to Relluma\" in the share list\n" +
-                "    (or save the file and tap Import below)\n\n" +
-                "From now on, use Share → Save to Relluma in Instagram, YouTube or Facebook.\n\n" +
-                "Tip: tap an item to open it, long-press it to edit, tag, share or delete.",
+            tr("1. In WhatsApp, open your chat with yourself\n") +
+                tr("2. Tap ⋮ → More → Export chat\n") +
+                tr("3. Choose \"Save to Relluma\" in the share list\n") +
+                tr("    (or save the file and tap Import below)\n\n") +
+                tr("From now on, use Share → Save to Relluma in Instagram, YouTube or Facebook.\n\n") +
+                tr("Tip: tap an item to open it, long-press it to edit, tag, share or delete."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -910,10 +913,10 @@ private fun EmptyState(onImport: () -> Unit, onAdd: () -> Unit) {
         Button(onClick = onImport) {
             Icon(Icons.Filled.UploadFile, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Import WhatsApp export")
+            Text(tr("Import WhatsApp export"))
         }
         Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onAdd) { Text("Add a link or note") }
+        OutlinedButton(onClick = onAdd) { Text(tr("Add a link or note")) }
     }
 }
 
@@ -924,15 +927,15 @@ private fun NoResults(onClear: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Nothing matches", style = MaterialTheme.typography.titleMedium)
+        Text(tr("Nothing matches"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Try other words or remove a filter.",
+            tr("Try other words or remove a filter."),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = onClear) { Text("Clear filters") }
+        OutlinedButton(onClick = onClear) { Text(tr("Clear filters")) }
     }
 }

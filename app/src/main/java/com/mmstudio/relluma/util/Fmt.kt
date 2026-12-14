@@ -1,16 +1,18 @@
 package com.mmstudio.relluma.util
 
+import com.mmstudio.relluma.i18n.I18n
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object Fmt {
-    private val full = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH)
-    private val shortTime = DateTimeFormatter.ofPattern("d MMM yy · h:mm a", Locale.ENGLISH)
-    private val short = DateTimeFormatter.ofPattern("d MMM yy", Locale.ENGLISH)
-    private val day = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-    private val month = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+    // Month names follow the app language; created on use so a language change applies at once.
+    private val full get() = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", I18n.locale)
+    private val shortTime get() = DateTimeFormatter.ofPattern("d MMM yy · h:mm a", I18n.locale)
+    private val short get() = DateTimeFormatter.ofPattern("d MMM yy", I18n.locale)
+    private val day get() = DateTimeFormatter.ofPattern("d MMM", I18n.locale)
+    private val month get() = DateTimeFormatter.ofPattern("MMMM yyyy", I18n.locale)
 
     private fun z(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
 

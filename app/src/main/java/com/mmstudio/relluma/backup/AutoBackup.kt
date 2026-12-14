@@ -57,10 +57,10 @@ class AutoBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         val folder = prefs.autoBackupFolder ?: return Result.success()
         return try {
             val dir = DocumentFile.fromTreeUri(app, Uri.parse(folder))
-            if (dir == null || !dir.canWrite()) throw IllegalStateException("The backup folder can't be opened. Choose it again in Settings.")
+            if (dir == null || !dir.canWrite()) throw IllegalStateException(tr("The backup folder can't be opened. Choose it again in Settings."))
             val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmm"))
             val file = dir.createFile("application/zip", "Relluma-backup-$stamp.zip")
-                ?: throw IllegalStateException("Couldn't create a file in the backup folder.")
+                ?: throw IllegalStateException(tr("Couldn't create a file in the backup folder."))
             BackupManager.backup(app, app.db, prefs, file.uri)
 
             // Keep only the newest backups.
@@ -74,7 +74,7 @@ class AutoBackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
             prefs.lastAutoBackupError = null
             Result.success()
         } catch (e: Exception) {
-            prefs.lastAutoBackupError = e.message ?: "Backup failed"
+            prefs.lastAutoBackupError = e.message ?: tr("Backup failed")
             if (runAttemptCount < 2) Result.retry() else Result.failure()
         }
     }

@@ -43,8 +43,8 @@ object BackupManager {
 
     data class Result(val added: Int, val skipped: Int, val files: Int) {
         fun summary(): String = buildString {
-            append(if (added == 1) "Restored 1 item" else "Restored $added items")
-            if (skipped > 0) append(" · $skipped already here")
+            append(if (added == 1) tr("Restored 1 item") else tr("Restored {0} items", added))
+            if (skipped > 0) append(tr(" · {0} already here", skipped))
         }
     }
 
@@ -121,7 +121,7 @@ object BackupManager {
                 }
             })
 
-        val os = ctx.contentResolver.openOutputStream(out) ?: throw IOException("Can't write the backup file")
+        val os = ctx.contentResolver.openOutputStream(out) ?: throw IOException(tr("Can't write the backup file"))
         ZipOutputStream(BufferedOutputStream(os)).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
             zip.write(root.toString().toByteArray(Charsets.UTF_8))
@@ -156,7 +156,7 @@ object BackupManager {
 
         // 1. Read the manifest.
         var manifest: String? = null
-        val input = cr.openInputStream(uri) ?: throw IOException("Can't open the backup file")
+        val input = cr.openInputStream(uri) ?: throw IOException(tr("Can't open the backup file"))
         ZipInputStream(input).use { zis ->
             var e = zis.nextEntry
             while (e != null) {
@@ -167,7 +167,7 @@ object BackupManager {
                 e = zis.nextEntry
             }
         }
-        val text = manifest ?: throw IllegalArgumentException("This isn't a Relluma backup file.")
+        val text = manifest ?: throw IllegalArgumentException(tr("This isn't a Relluma backup file."))
         val root = JSONObject(text)
         val arr = root.optJSONArray("items") ?: throw IllegalArgumentException("The backup file is damaged.")
 
@@ -208,7 +208,7 @@ object BackupManager {
         // 3. Copy the files those items need.
         var copied = 0
         if (fileTargets.isNotEmpty()) {
-            val input2 = cr.openInputStream(uri) ?: throw IOException("Can't open the backup file")
+            val input2 = cr.openInputStream(uri) ?: throw IOException(tr("Can't open the backup file"))
             ZipInputStream(input2).use { zis ->
                 var e = zis.nextEntry
                 while (e != null) {

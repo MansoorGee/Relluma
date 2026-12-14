@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import java.io.File
 import com.mmstudio.relluma.data.Prefs
+import com.mmstudio.relluma.i18n.I18n
 import com.mmstudio.relluma.data.Repository
 import com.mmstudio.relluma.data.RellumaDb
 import com.mmstudio.relluma.preview.PreviewQueue
@@ -35,12 +36,13 @@ class RellumaApp : Application() {
         migrateLegacyFiles()
         db = RellumaDb(this)
         prefs = Prefs(this)
+        I18n.init(this, prefs.language)
         repo = Repository(this, db)
         previews = PreviewQueue(this, db, repo, appScope)
 
         getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Reminders to revisit saved items"
+            NotificationChannel(CHANNEL_REMINDERS, tr("Reminders"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("Reminders to revisit saved items")
             }
         )
         repo.onChanged = { refreshWidget() }

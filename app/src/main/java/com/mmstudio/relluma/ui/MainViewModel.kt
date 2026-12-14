@@ -10,6 +10,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mmstudio.relluma.RellumaApp
 import com.mmstudio.relluma.data.AppTheme
+import com.mmstudio.relluma.i18n.AppLanguage
+import com.mmstudio.relluma.i18n.I18n
 import com.mmstudio.relluma.data.Item
 import com.mmstudio.relluma.data.ThemeMode
 import com.mmstudio.relluma.data.Prefs
@@ -45,8 +47,10 @@ import kotlin.random.Random
 
 data class DateRange(val label: String, val from: Long, val to: Long)
 
-enum class DatePreset(val label: String) {
-    TODAY("Today"), WEEK("Last 7 days"), MONTH("Last 30 days"), YEAR("This year")
+enum class DatePreset(private val en: String) {
+    TODAY("Today"), WEEK("Last 7 days"), MONTH("Last 30 days"), YEAR("This year");
+
+    val label: String get() = tr(en)
 }
 
 data class Filters(
@@ -163,6 +167,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toast(msg: String) { messages.tryEmit(msg) }
 
+    /** First-launch welcome; can be shown again from Settings. */
+    var showOnboarding: Boolean by mutableStateOf(!prefs.onboarded)
+        private set
+
+    fun finishOnboarding() {
+        prefs.onboarded = true
+        showOnboarding = false
+    }
+
+    fun replayOnboarding() { showOnboarding = true }
+
     /** Bumped to move the cursor into the Home search box (widget's search button). */
     var searchFocus: Int by mutableStateOf(0)
         private set
@@ -230,6 +245,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefs.theme = t
     }
 
+    /** Saves the language; the caller recreates the screen so every text is redrawn. */
+    fun setLanguage(lang: AppLanguage) {
+        prefs.language = lang
+        I18n.init(relluma, lang)
+    }
+
     fun setThemeMode(m: ThemeMode) {
         themeMode.value = m
         prefs.themeMode = m
@@ -258,19 +279,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setReminder(item: Item, at: Long?) = viewModelScope.launch {
         repo.update(item.copy(reminderAt = at))
-        toast(if (at == null) "Reminder removed" else "Reminder set for ${Fmt.full(at)}")
+        toast(if (at == null) tr("Reminder removed") else tr("Reminder set for {0}", Fmt.full(at)))
     }
 
     fun setPinned(ids: Collection<Long>, pinned: Boolean) = viewModelScope.launch {
         val set = ids.toSet()
         repo.updateAll(repo.items.value.filter { it.id in set }.map { it.copy(pinned = pinned) })
-        toast(if (pinned) "Pinned to top" else "Unpinned")
+        toast(if (pinned) tr("Pinned to top") else tr("Unpinned"))
     }
 
     fun setFavorite(ids: Collection<Long>, favorite: Boolean) = viewModelScope.launch {
         val set = ids.toSet()
         repo.updateAll(repo.items.value.filter { it.id in set }.map { it.copy(favorite = favorite) })
-        toast(if (favorite) "Added to favourites" else "Removed from favourites")
+        toast(if (favorite) tr("Added to favourites") else tr("Removed from favourites"))
     }
 
     fun setStatusFor(ids: Collection<Long>, status: Status) = viewModelScope.launch {
@@ -286,7 +307,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             item.copy(tags = merged)
         }
         repo.updateAll(changed)
-        toast("Tagged ${changed.size} item${if (changed.size == 1) "" else "s"}")
+        toast(if (changed.size == 1) tr("Tagged 1 item") else tr("Tagged {0} items", changed.size))
     }
 
     fun removeTag(ids: Collection<Long>, tag: String) = viewModelScope.launch {
@@ -300,13 +321,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         selection.update { it - set }
         val s = screen
         if (s is Screen.Detail && s.id in set) screen = Screen.Home
-        toast(if (set.size == 1) "Deleted" else "Deleted ${set.size} items")
+        toast(if (set.size == 1) tr("Deleted") else tr("Deleted {0} items", set.size))
     }
 
     fun deleteEverything() = viewModelScope.launch {
         repo.deleteEverything()
         clearSelection()
-        toast("Everything deleted")
+        toast(tr("Everything deleted"))
     }
 
     // ---------- sharing ----------
@@ -324,7 +345,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 toast(r.summary())
                 relluma.previews.start()
             } catch (e: Exception) {
-                toast(e.message ?: "Import failed")
+                toast(e.message ?: tr("Import failed"))
             } finally {
                 importing.value = false
             }
@@ -334,7 +355,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun addManual(text: String) = viewModelScope.launch {
         val r = MessageConverter.convert(text.trim(), System.currentTimeMillis(), Item.ORIGIN_MANUAL)
         val n = repo.addAll(r.items)
-        toast(if (n == 1) "Saved" else "Saved $n items")
+        toast(if (n == 1) tr("Saved") else tr("Saved {0} items", n))
         relluma.previews.start()
     }
 
@@ -349,9 +370,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val n = withContext(Dispatchers.IO) { BackupManager.backup(relluma, relluma.db, prefs, out) }
-                toast("Backup saved: $n items")
+                toast(tr("Backup saved: {0} items", n))
             } catch (e: Exception) {
-                toast("Backup failed: ${e.message ?: "unknown error"}")
+                toast(tr("Backup failed: {0}", e.message ?: tr("unknown error")))
             } finally {
                 backupBusy.value = false
             }
@@ -373,7 +394,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 toast(r.summary())
                 relluma.previews.start()
             } catch (e: Exception) {
-                toast(e.message ?: "Restore failed")
+                toast(e.message ?: tr("Restore failed"))
             } finally {
                 backupBusy.value = false
             }
@@ -391,7 +412,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         )
         relluma.previews.start()
-        toast("Refreshing preview…")
+        toast(tr("Refreshing preview…"))
     }
 
     // ---------- tag management ----------
@@ -414,7 +435,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun createTag(raw: String, color: Long) = viewModelScope.launch {
         val name = Item.cleanTag(raw)
         if (name.isEmpty()) return@launch
-        if (repo.addTag(name, color)) toast("Tag \"$name\" created") else toast("\"$name\" already exists")
+        if (repo.addTag(name, color)) toast(tr("Tag \"{0}\" created", name)) else toast(tr("\"{0}\" already exists", name))
     }
 
     fun renameTag(old: String, raw: String) = viewModelScope.launch {
@@ -423,7 +444,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val merging = tagExists(name, except = old)
         val n = repo.mergeTags(listOf(old), name)
         if (filters.value.tag.equals(old, ignoreCase = true)) setTag(name)
-        toast(if (merging) "Merged into \"$name\" · $n items" else "Renamed · $n items updated")
+        toast(if (merging) tr("Merged into \"{0}\" · {1} items", name, n) else tr("Renamed · {0} items updated", n))
     }
 
     fun mergeTags(sources: List<String>, rawTarget: String) = viewModelScope.launch {
@@ -431,13 +452,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (target.isEmpty() || sources.isEmpty()) return@launch
         val n = repo.mergeTags(sources, target)
         if (sources.any { it.equals(filters.value.tag, ignoreCase = true) }) setTag(target)
-        toast("Merged ${sources.size} tags into \"$target\" · $n items")
+        toast(tr("Merged {0} tags into \"{1}\" · {2} items", sources.size, target, n))
     }
 
     fun deleteTags(names: Collection<String>) = viewModelScope.launch {
         val n = repo.deleteTags(names)
         if (names.any { it.equals(filters.value.tag, ignoreCase = true) }) setTag(null)
-        toast(if (names.size == 1) "Tag deleted · removed from $n items" else "${names.size} tags deleted · $n items updated")
+        toast(if (names.size == 1) tr("Tag deleted · removed from {0} items", n) else tr("{0} tags deleted · {1} items updated", names.size, n))
     }
 
     fun setTagColor(name: String, color: Long) = viewModelScope.launch { repo.setTagColor(name, color) }
@@ -454,7 +475,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val name = raw.trim().take(60)
         if (name.isEmpty()) return@launch
         repo.createCollection(name, itemIds)
-        toast(if (itemIds.isEmpty()) "Collection \"$name\" created" else "Added to \"$name\"")
+        toast(if (itemIds.isEmpty()) tr("Collection \"{0}\" created", name) else tr("Added to \"{0}\"", name))
     }
 
     fun renameCollection(id: Long, raw: String) = viewModelScope.launch {
@@ -465,7 +486,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteCollection(id: Long) = viewModelScope.launch {
         repo.deleteCollection(id)
         if (filters.value.collectionId == id) clearCollectionFilter()
-        toast("Collection deleted · items kept")
+        toast(tr("Collection deleted · items kept"))
     }
 
     fun setInCollection(itemIds: Collection<Long>, collectionId: Long, add: Boolean) = viewModelScope.launch {
@@ -499,7 +520,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun retryFailedPreviews() = viewModelScope.launch {
         val n = withContext(Dispatchers.IO) { relluma.db.resetFailedPreviews() }
-        toast("Retrying $n previews")
+        toast(tr("Retrying {0} previews", n))
         relluma.previews.start()
     }
 }
@@ -558,7 +579,7 @@ private fun buildState(
     // With no filters, pinned items sit in their own section at the very top.
     val pinnedFirst = !f.active && sorted.any { it.pinned }
     if (pinnedFirst) {
-        rows.add(GridRow.Header("pinned", "Pinned"))
+        rows.add(GridRow.Header("pinned", tr("Pinned")))
         sorted.filter { it.pinned }.forEach { rows.add(GridRow.Entry(it, it.normUrl?.let { n -> dup[n] } ?: 1)) }
     }
     var lastHeader: String? = null
@@ -567,7 +588,7 @@ private fun buildState(
         if (pinnedFirst && item.pinned) continue
         val header = when (s) {
             SortMode.NEWEST, SortMode.OLDEST -> Fmt.month(item.savedAt)
-            SortMode.TAG -> item.primaryTag ?: "Untagged"
+            SortMode.TAG -> item.primaryTag ?: tr("Untagged")
             SortMode.AZ, SortMode.ZA -> null
         }
         if (header != null && header != lastHeader) {

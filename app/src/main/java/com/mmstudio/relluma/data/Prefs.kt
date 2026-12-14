@@ -1,35 +1,45 @@
 package com.mmstudio.relluma.data
 
 import android.content.Context
+import com.mmstudio.relluma.i18n.AppLanguage
+import com.mmstudio.relluma.i18n.tr
 
-enum class ViewMode(val columns: Int, val label: String) {
+enum class ViewMode(val columns: Int, private val en: String) {
     LIST(1, "List"),
     GRID3(3, "Grid · 3 columns"),
-    GRID4(4, "Grid · 4 columns"),
+    GRID4(4, "Grid · 4 columns");
+
+    val label: String get() = tr(en)
 }
 
-enum class SortMode(val label: String) {
+enum class SortMode(private val en: String) {
     NEWEST("Newest first"),
     OLDEST("Oldest first"),
     AZ("Title A → Z"),
     ZA("Title Z → A"),
-    TAG("By tag"),
+    TAG("By tag");
+
+    val label: String get() = tr(en)
 }
 
-enum class AppTheme(val label: String) {
+enum class AppTheme(private val en: String) {
     GOLD("Gold"),
     EMERALD("Emerald"),
     OCEAN("Ocean"),
     SUNSET("Sunset"),
     LAVENDER("Lavender"),
     ROSE("Rose"),
-    DYNAMIC("Wallpaper colours"),
+    DYNAMIC("Wallpaper colours");
+
+    val label: String get() = tr(en)
 }
 
-enum class ThemeMode(val label: String) {
+enum class ThemeMode(private val en: String) {
     SYSTEM("Follow phone"),
     LIGHT("Light"),
-    DARK("Dark"),
+    DARK("Dark");
+
+    val label: String get() = tr(en)
 }
 
 class Prefs(context: Context) {
@@ -81,6 +91,14 @@ class Prefs(context: Context) {
     var lastAutoBackupError: String?
         get() = sp.getString("auto_backup_error", null)
         set(v) = sp.edit().putString("auto_backup_error", v).apply()
+
+    var language: AppLanguage
+        get() = runCatching { AppLanguage.valueOf(sp.getString("language", null)!!) }.getOrDefault(AppLanguage.SYSTEM)
+        set(v) = sp.edit().putString("language", v.name).apply()
+
+    var onboarded: Boolean
+        get() = sp.getBoolean("onboarded", false)
+        set(v) = sp.edit().putBoolean("onboarded", v).apply()
 
     var captureEnabled: Boolean
         get() = sp.getBoolean("capture_enabled", true)

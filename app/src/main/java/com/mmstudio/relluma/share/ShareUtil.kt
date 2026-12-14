@@ -46,7 +46,7 @@ object ShareUtil {
             intent.clipData = clip
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(intent, if (items.size == 1) "Share" else "Share ${items.size} items")
+        val chooser = Intent.createChooser(intent, if (items.size == 1) tr("Share") else tr("Share {0} items", items.size))
         if (ctx !is Activity) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ctx.startActivity(chooser)
     }
@@ -67,9 +67,9 @@ object ShareUtil {
                 }
             }
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(ctx, "No app can open this", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, tr("No app can open this"), Toast.LENGTH_SHORT).show()
         } catch (e: Exception) {
-            Toast.makeText(ctx, "Couldn't open: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, tr("Couldn't open: {0}", e.message), Toast.LENGTH_SHORT).show()
         }
     }
 }

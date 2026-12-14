@@ -2,6 +2,8 @@
 
 package com.mmstudio.relluma.ui
 
+import com.mmstudio.relluma.i18n.tr
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,10 +76,10 @@ fun CollectionsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
                 title = {
                     Column {
-                        Text("Collections", fontWeight = FontWeight.Bold)
+                        Text(tr("Collections"), fontWeight = FontWeight.Bold)
                         Text(
                             "${ui.collections.size} collections",
                             style = MaterialTheme.typography.labelMedium,
@@ -85,7 +87,7 @@ fun CollectionsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
                         )
                     }
                 },
-                actions = { IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "New collection") } },
+                actions = { IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, tr("New collection")) } },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -98,17 +100,17 @@ fun CollectionsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
             ) {
                 Icon(Icons.Filled.CollectionsBookmark, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(52.dp))
                 Spacer(Modifier.height(12.dp))
-                Text("Start your first collection", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(tr("Start your first collection"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Group saves into boards like \"Edinburgh trip\" or \"Side income ideas\". " +
-                        "Add items from their long-press menu.",
+                    tr("Group saves into boards like \"Edinburgh trip\" or \"Side income ideas\". ") +
+                        tr("Add items from their long-press menu."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = { creating = true }) { Text("Create collection") }
+                Button(onClick = { creating = true }) { Text(tr("Create collection")) }
             }
         } else {
             LazyVerticalGrid(
@@ -132,27 +134,27 @@ fun CollectionsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
 
     if (creating) {
         NameDialog(
-            title = "New collection",
+            title = tr("New collection"),
             initial = "",
-            confirm = "Create",
+            confirm = tr("Create"),
             onDismiss = { creating = false },
             onSave = { vm.createCollection(it); creating = false },
         )
     }
     renaming?.let { c ->
         NameDialog(
-            title = "Rename collection",
+            title = tr("Rename collection"),
             initial = c.name,
-            confirm = "Save",
+            confirm = tr("Save"),
             onDismiss = { renaming = null },
             onSave = { vm.renameCollection(c.id, it); renaming = null },
         )
     }
     deleting?.let { c ->
         ConfirmDialog(
-            title = "Delete \"${c.name}\"?",
-            message = "Only the collection is removed. Its ${c.count} items stay in Relluma.",
-            confirmLabel = "Delete",
+            title = tr("Delete \"{0}\"?", c.name),
+            message = tr("Only the collection is removed. Its {0} items stay in Relluma.", c.count),
+            confirmLabel = tr("Delete"),
             onDismiss = { deleting = null },
             onConfirm = { vm.deleteCollection(c.id); deleting = null },
         )
@@ -186,18 +188,18 @@ private fun CollectionCard(c: CollectionInfo, onClick: () -> Unit, onRename: () 
                 Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                     Text(c.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        if (c.count == 1) "1 item" else "${c.count} items",
+                        if (c.count == 1) tr("1 item") else "${c.count} items",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Options for ${c.name}") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr("Options for {0}", c.name)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                        DropdownMenuItem(text = { Text(tr("Rename")) }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                             onClick = { menu = false; onRename() })
                         DropdownMenuItem(
-                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            text = { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) },
                             leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
                             onClick = { menu = false; onDelete() },
                         )
@@ -217,11 +219,11 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
         text = {
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
-                label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                label = { Text(tr("Name")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(name) }) { Text(confirm) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -241,12 +243,12 @@ fun AddToCollectionDialog(
     var newName by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (itemIds.size == 1) "Add to collection" else "Add ${itemIds.size} items to collection") },
+        title = { Text(if (itemIds.size == 1) tr("Add to collection") else tr("Add {0} items to collection", itemIds.size)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (collections.isEmpty()) {
                     Text(
-                        "No collections yet. Create one below.",
+                        tr("No collections yet. Create one below."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -269,13 +271,13 @@ fun AddToCollectionDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = newName, onValueChange = { newName = it },
-                        label = { Text("New collection") }, singleLine = true, modifier = Modifier.weight(1f),
+                        label = { Text(tr("New collection")) }, singleLine = true, modifier = Modifier.weight(1f),
                     )
-                    TextButton(enabled = newName.isNotBlank(), onClick = { onCreate(newName); newName = "" }) { Text("Create") }
+                    TextButton(enabled = newName.isNotBlank(), onClick = { onCreate(newName); newName = "" }) { Text(tr("Create")) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Done")) } },
     )
 }
 

@@ -2,6 +2,8 @@
 
 package com.mmstudio.relluma.ui
 
+import com.mmstudio.relluma.i18n.tr
+
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -108,7 +110,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         pendingReminder?.let { vm.setReminder(item, it) }
         pendingReminder = null
-        if (!granted) vm.toast("Notifications are off, so the reminder can't pop up. Allow them in Settings.")
+        if (!granted) vm.toast(tr("Notifications are off, so the reminder can't pop up. Allow them in Settings."))
     }
     fun remind(at: Long) {
         if (Build.VERSION.SDK_INT >= 33 && !Reminders.canNotify(context)) {
@@ -122,22 +124,22 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
                 title = { Text(item.source.label) },
                 actions = {
                     IconButton(onClick = { vm.setFavorite(listOf(item.id), !item.favorite) }) {
                         Icon(
                             if (item.favorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                            if (item.favorite) "Remove from favourites" else "Add to favourites",
+                            if (item.favorite) tr("Remove from favourites") else tr("Add to favourites"),
                             tint = if (item.favorite) androidx.compose.ui.graphics.Color(0xFFF5B700) else androidx.compose.material3.LocalContentColor.current,
                         )
                     }
                     IconButton(onClick = { vm.setPinned(listOf(item.id), !item.pinned) }) {
-                        Icon(if (item.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (item.pinned) "Unpin" else "Pin to top")
+                        Icon(if (item.pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, if (item.pinned) tr("Unpin") else tr("Pin to top"))
                     }
-                    IconButton(onClick = { ShareUtil.share(context, listOf(item)) }) { Icon(Icons.Filled.Share, "Share") }
-                    IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, "Edit") }
-                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
+                    IconButton(onClick = { ShareUtil.share(context, listOf(item)) }) { Icon(Icons.Filled.Share, tr("Share")) }
+                    IconButton(onClick = { editing = true }) { Icon(Icons.Filled.Edit, tr("Edit")) }
+                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, tr("Delete")) }
                 },
             )
         },
@@ -167,17 +169,17 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
                 SourceBadge(item.source)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Saved ${Fmt.full(item.savedAt)}",
+                    tr("Saved {0}", Fmt.full(item.savedAt)),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Text(
                 when (item.origin) {
-                    Item.ORIGIN_IMPORT -> "From your WhatsApp export"
-                    Item.ORIGIN_SHARE -> "Shared to Relluma"
-                    Item.ORIGIN_NOTIFICATION -> "Auto-captured from WhatsApp"
-                    else -> "Added in Relluma"
+                    Item.ORIGIN_IMPORT -> tr("From your WhatsApp export")
+                    Item.ORIGIN_SHARE -> tr("Shared to Relluma")
+                    Item.ORIGIN_NOTIFICATION -> tr("Auto-captured from WhatsApp")
+                    else -> tr("Added in Relluma")
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -190,17 +192,17 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
                     Button(onClick = { ShareUtil.open(context, item) }) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (item.url != null) "Open" else "View file")
+                        Text(if (item.url != null) tr("Open") else tr("View file"))
                     }
                 }
                 item.url?.let { url ->
                     OutlinedButton(onClick = {
                         clipboard.setText(AnnotatedString(url))
-                        vm.toast("Link copied")
+                        vm.toast(tr("Link copied"))
                     }) {
                         Icon(Icons.Filled.ContentCopy, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Copy link")
+                        Text(tr("Copy link"))
                     }
                 }
             }
@@ -210,42 +212,42 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                     Column(Modifier.padding(12.dp)) {
                         Text(
-                            "You saved this ${dupes.size} times",
+                            tr("You saved this {0} times", dupes.size),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                         dupes.forEach { d ->
                             TextButton(onClick = { if (d.id != item.id) vm.openDetail(d.id) }) {
                                 Text(
-                                    Fmt.full(d.savedAt) + if (d.id == item.id) "  (this one)" else "",
+                                    Fmt.full(d.savedAt) + if (d.id == item.id) tr("  (this one)") else "",
                                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 )
                             }
                         }
                         TextButton(onClick = { vm.delete(dupes.filter { it.id != item.id }.map { it.id }) }) {
-                            Text("Keep this one, delete the other copies", color = MaterialTheme.colorScheme.error)
+                            Text(tr("Keep this one, delete the other copies"), color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
             }
 
-            SectionTitle("Summary")
+            SectionTitle(tr("Summary"))
             val userNote = item.note?.trim()?.takeIf { it.isNotEmpty() }
             if (userNote != null) {
                 SelectionContainer { Text(userNote, style = MaterialTheme.typography.bodyLarge) }
             } else {
-                TextButton(onClick = { editing = true }) { Text("Add a summary or note") }
+                TextButton(onClick = { editing = true }) { Text(tr("Add a summary or note")) }
             }
 
             val caption = item.description?.trim()?.takeIf { it.isNotEmpty() && it != userNote }
             if (caption != null && item.source != Source.NOTE) {
-                SectionTitle("Caption from the page")
+                SectionTitle(tr("Caption from the page"))
                 SelectionContainer {
                     Text(caption, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
-            SectionTitle("Collections")
+            SectionTitle(tr("Collections"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val mine = ui.itemCollections[item.id].orEmpty()
                 ui.collections.filter { it.id in mine }.forEach { c ->
@@ -253,12 +255,12 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
                 }
                 AssistChip(
                     onClick = { pickCollections = true },
-                    label = { Text(if (mine.isEmpty()) "Add to collection" else "Change") },
+                    label = { Text(if (mine.isEmpty()) tr("Add to collection") else tr("Change")) },
                     leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) },
                 )
             }
 
-            SectionTitle("Tags")
+            SectionTitle(tr("Tags"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 item.tags.forEach { t ->
                     AssistChip(
@@ -273,12 +275,12 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
                 }
                 AssistChip(
                     onClick = { editing = true },
-                    label = { Text(if (item.tags.isEmpty()) "Add tags" else "Edit") },
+                    label = { Text(if (item.tags.isEmpty()) tr("Add tags") else tr("Edit")) },
                     leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) },
                 )
             }
 
-            SectionTitle("Status")
+            SectionTitle(tr("Status"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Status.entries.forEach { s ->
                     FilterChip(
@@ -290,7 +292,7 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
                 }
             }
 
-            SectionTitle("Reminder")
+            SectionTitle(tr("Reminder"))
             val reminderAt = item.reminderAt
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -300,18 +302,18 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (reminderAt != null) "Remind me ${Fmt.full(reminderAt)}" else "No reminder",
+                    if (reminderAt != null) tr("Remind me {0}", Fmt.full(reminderAt)) else tr("No reminder"),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
                 androidx.compose.foundation.layout.Box {
-                    TextButton(onClick = { reminderMenu = true }) { Text(if (reminderAt != null) "Change" else "Set") }
+                    TextButton(onClick = { reminderMenu = true }) { Text(if (reminderAt != null) tr("Change") else tr("Set")) }
                     DropdownMenu(expanded = reminderMenu, onDismissRequest = { reminderMenu = false }) {
                         reminderPresets().forEach { (label, at) ->
                             DropdownMenuItem(text = { Text(label) }, onClick = { reminderMenu = false; remind(at) })
                         }
                         DropdownMenuItem(
-                            text = { Text("Pick date & time…") },
+                            text = { Text(tr("Pick date & time…")) },
                             onClick = {
                                 reminderMenu = false
                                 pickDateTime(context, reminderAt) { remind(it) }
@@ -320,27 +322,27 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
                     }
                 }
                 if (reminderAt != null) {
-                    TextButton(onClick = { vm.setReminder(item, null) }) { Text("Remove") }
+                    TextButton(onClick = { vm.setReminder(item, null) }) { Text(tr("Remove")) }
                 }
             }
 
             item.url?.let { url ->
-                SectionTitle("Link")
+                SectionTitle(tr("Link"))
                 SelectionContainer {
                     Text(url, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
                 TextButton(onClick = { vm.refreshPreview(item) }) {
-                    Text(if (item.previewState == Item.PREVIEW_PENDING) "Fetching preview…" else "Refresh preview")
+                    Text(if (item.previewState == Item.PREVIEW_PENDING) tr("Fetching preview…") else tr("Refresh preview"))
                 }
             }
             item.localPath?.let { path ->
-                SectionTitle("File")
+                SectionTitle(tr("File"))
                 Text(java.io.File(path).name, style = MaterialTheme.typography.bodySmall)
             }
 
             val raw = item.rawText?.trim()
             if (!raw.isNullOrEmpty() && raw != item.url && raw != userNote) {
-                SectionTitle("Original message")
+                SectionTitle(tr("Original message"))
                 SelectionContainer {
                     Text(raw, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -369,9 +371,9 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
     }
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Delete this item?",
-            message = "It will be removed from Relluma. Your WhatsApp chat isn't touched.",
-            confirmLabel = "Delete",
+            title = tr("Delete this item?"),
+            message = tr("It will be removed from Relluma. Your WhatsApp chat isn't touched."),
+            confirmLabel = tr("Delete"),
             onDismiss = { confirmDelete = false },
             onConfirm = { confirmDelete = false; vm.delete(listOf(item.id)) },
         )
@@ -385,9 +387,9 @@ private fun reminderPresets(): List<Pair<String, Long>> {
     val friday = LocalDate.now(zone).with(TemporalAdjusters.next(DayOfWeek.FRIDAY))
         .atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
     return listOf(
-        "In 3 hours" to now + 3 * 60 * 60 * 1000L,
-        "Tomorrow, 9:00 AM" to tomorrow9,
-        "Friday, 10:00 AM" to friday,
-        "In a week" to now + 7 * 24 * 60 * 60 * 1000L,
+        tr("In 3 hours") to now + 3 * 60 * 60 * 1000L,
+        tr("Tomorrow, 9:00 AM") to tomorrow9,
+        tr("Friday, 10:00 AM") to friday,
+        tr("In a week") to now + 7 * 24 * 60 * 60 * 1000L,
     )
 }

@@ -2,6 +2,8 @@
 
 package com.mmstudio.relluma.ui
 
+import com.mmstudio.relluma.i18n.tr
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -80,7 +82,7 @@ fun QueueScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
         vm.setStatusQuietly(id, Status.WATCHED)
         vm.queueNext()
         scope.launch {
-            val r = snackbar.showSnackbar("Marked as watched", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            val r = snackbar.showSnackbar(tr("Marked as watched"), actionLabel = tr("Undo"), duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) {
                 vm.setStatusQuietly(id, Status.WATCH_LATER)
                 vm.queuePrevious()
@@ -99,8 +101,8 @@ fun QueueScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.Filled.Close, "Close queue") } },
-                title = { Text("Watch later", fontWeight = FontWeight.Bold) },
+                navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.Filled.Close, tr("Close queue")) } },
+                title = { Text(tr("Watch later"), fontWeight = FontWeight.Bold) },
                 actions = {
                     if (queue.isNotEmpty() && current != null) {
                         Text(
@@ -124,20 +126,20 @@ fun QueueScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
                 Icon(Icons.Filled.DoneAll, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    if (queue.isEmpty()) "Nothing to watch later" else "You're all caught up",
+                    if (queue.isEmpty()) tr("Nothing to watch later") else tr("You're all caught up"),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (queue.isEmpty()) "Mark items as \"Watch later\" from their long-press menu or when you share them."
-                    else "Every item in this queue has been opened or skipped.",
+                    if (queue.isEmpty()) tr("Mark items as \"Watch later\" from their long-press menu or when you share them.")
+                    else tr("Every item in this queue has been opened or skipped."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = vm::back) { Text("Back to Relluma") }
+                Button(onClick = vm::back) { Text(tr("Back to Relluma")) }
             }
             return@Scaffold
         }
@@ -162,7 +164,7 @@ fun QueueScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
                 SourceBadge(current.source)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Saved ${Fmt.full(current.savedAt)}",
+                    tr("Saved {0}", Fmt.full(current.savedAt)),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -176,7 +178,7 @@ fun QueueScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
                 OutlinedButton(onClick = { vm.queueNext() }, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Filled.SkipNext, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Skip")
+                    Text(tr("Skip"))
                 }
                 Button(
                     onClick = {
@@ -187,7 +189,7 @@ fun QueueScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
                 ) {
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Open")
+                    Text(tr("Open"))
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -195,17 +197,17 @@ fun QueueScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
                 if (pos > 0) {
                     TextButton(onClick = { vm.queuePrevious() }) {
                         Icon(Icons.Filled.SkipPrevious, null, Modifier.size(18.dp))
-                        Text("Previous")
+                        Text(tr("Previous"))
                     }
                 }
-                TextButton(onClick = { markWatched(current.id) }) { Text("Mark watched") }
+                TextButton(onClick = { markWatched(current.id) }) { Text(tr("Mark watched")) }
                 TextButton(onClick = {
                     vm.setStatusQuietly(current.id, Status.NONE)
                     vm.queueNext()
-                }) { Text("Remove from queue") }
+                }) { Text(tr("Remove from queue")) }
             }
             Text(
-                "After you open an item and come back, it's marked as watched.",
+                tr("After you open an item and come back, it's marked as watched."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),

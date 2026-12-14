@@ -1,9 +1,10 @@
 package com.mmstudio.relluma.data
 
+import com.mmstudio.relluma.i18n.tr
 import com.mmstudio.relluma.util.UrlUtils
 import java.io.File
 
-enum class Source(val label: String) {
+enum class Source(private val en: String) {
     INSTAGRAM("Instagram"),
     YOUTUBE("YouTube"),
     FACEBOOK("Facebook"),
@@ -14,14 +15,18 @@ enum class Source(val label: String) {
     IMAGE("Image"),
     VIDEO("Video"),
     FILE("File"),
-    NOTE("Note"),
+    NOTE("Note");
+
+    val label: String get() = tr(en)
 }
 
-enum class Status(val label: String) {
+enum class Status(private val en: String) {
     NONE("No status"),
     WATCH_LATER("Watch later"),
     WATCHED("Watched"),
-    DONE("Done"),
+    DONE("Done");
+
+    val label: String get() = tr(en)
 }
 
 /** One saved thing: a link, a media file or a text note. */
@@ -61,7 +66,7 @@ data class Item(
             }
             url?.let { return UrlUtils.pretty(it) }
             localPath?.let { return File(it).name }
-            return "Untitled"
+            return tr("Untitled")
         }
 
     /** The summary shown under the title: the user's note, otherwise the page caption. */

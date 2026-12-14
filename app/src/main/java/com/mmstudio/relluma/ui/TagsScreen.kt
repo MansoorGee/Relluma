@@ -2,6 +2,8 @@
 
 package com.mmstudio.relluma.ui
 
+import com.mmstudio.relluma.i18n.tr
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -121,24 +123,24 @@ fun TagsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
             if (selecting) {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    navigationIcon = { IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Filled.Close, "Cancel selection") } },
+                    navigationIcon = { IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Filled.Close, tr("Cancel selection")) } },
                     title = { Text("${selection.size} selected") },
                     actions = {
-                        IconButton(onClick = { selection = tags.map { it.name }.toSet() }) { Icon(Icons.Filled.SelectAll, "Select all") }
+                        IconButton(onClick = { selection = tags.map { it.name }.toSet() }) { Icon(Icons.Filled.SelectAll, tr("Select all")) }
                         IconButton(onClick = { merging = selection.toList() }, enabled = selection.size >= 2) {
-                            Icon(Icons.Filled.CallMerge, "Merge")
+                            Icon(Icons.Filled.CallMerge, tr("Merge"))
                         }
-                        IconButton(onClick = { deleting = selection.toList() }) { Icon(Icons.Filled.Delete, "Delete") }
+                        IconButton(onClick = { deleting = selection.toList() }) { Icon(Icons.Filled.Delete, tr("Delete")) }
                     },
                 )
             } else {
                 TopAppBar(
-                    navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                    navigationIcon = { IconButton(onClick = vm::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
                     title = {
                         Column {
-                            Text("Tags", fontWeight = FontWeight.Bold)
+                            Text(tr("Tags"), fontWeight = FontWeight.Bold)
                             Text(
-                                "${ui.tagInfos.size} tags · ${ui.total} items",
+                                tr("{0} tags · {1} items", ui.tagInfos.size, ui.total),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -148,15 +150,15 @@ fun TagsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
                         IconButton(onClick = { vm.setTagsGrid(!grid) }) {
                             Icon(
                                 if (grid) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
-                                if (grid) "Show as list" else "Show as grid",
+                                if (grid) tr("Show as list") else tr("Show as grid"),
                             )
                         }
                         Box {
                             var open by remember { mutableStateOf(false) }
-                            IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort tags") }
+                            IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Filled.Sort, tr("Sort tags")) }
                             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Most used") },
+                                    text = { Text(tr("Most used")) },
                                     trailingIcon = { if (byCount) Icon(Icons.Filled.Check, null) },
                                     onClick = { vm.setTagsByCount(true); open = false },
                                 )
@@ -178,10 +180,10 @@ fun TagsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                placeholder = { Text("Search tags") },
+                placeholder = { Text(tr("Search tags")) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Clear search") }
+                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, tr("Clear search")) }
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
@@ -242,23 +244,23 @@ fun TagsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
     colouring?.let { t ->
         AlertDialog(
             onDismissRequest = { colouring = null },
-            title = { Text("Colour for #${t.name}") },
+            title = { Text(tr("Colour for #{0}", t.name)) },
             text = {
                 ColourPicker(selected = t.color) { c ->
                     vm.setTagColor(t.name, c)
                     colouring = null
                 }
             },
-            confirmButton = { TextButton(onClick = { colouring = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { colouring = null }) { Text(tr("Close")) } },
         )
     }
     deleting?.let { names ->
         val affected = names.sumOf { counts[it] ?: 0 }
         ConfirmDialog(
-            title = if (names.size == 1) "Delete \"${names[0]}\"?" else "Delete ${names.size} tags?",
-            message = if (affected == 0) "No items use ${if (names.size == 1) "this tag" else "these tags"}."
-            else "Removed from $affected item${if (affected == 1) "" else "s"}. The items stay.",
-            confirmLabel = "Delete",
+            title = if (names.size == 1) tr("Delete \"{0}\"?", names[0]) else tr("Delete {0} tags?", names.size),
+            message = if (affected == 0) if (names.size == 1) tr("No items use this tag.") else tr("No items use these tags.")
+            else if (affected == 1) tr("Removed from 1 item. The items stay.") else tr("Removed from {0} items. The items stay.", affected),
+            confirmLabel = tr("Delete"),
             onDismiss = { deleting = null },
             onConfirm = {
                 vm.deleteTags(names)
@@ -296,13 +298,13 @@ private fun NewTagCell(grid: Boolean, onClick: () -> Unit) {
     if (grid) {
         Column(mod, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(Icons.Filled.Add, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
-            Text("New tag", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(tr("New tag"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
     } else {
         Row(mod.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Add, null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(10.dp))
-            Text("New tag", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+            Text(tr("New tag"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -319,14 +321,14 @@ private fun UntaggedCell(grid: Boolean, count: Int, onClick: () -> Unit) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Icon(Icons.Filled.LabelOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(26.dp))
                 Spacer(Modifier.height(18.dp))
-                Text("Untagged", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(tr("Untagged"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text("$count items", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.LabelOff, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
-                Text("Untagged", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(tr("Untagged"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 CountPill(count, MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -365,19 +367,19 @@ private fun TagCell(
         val menuButton: @Composable () -> Unit = {
             Box {
                 if (selected) {
-                    Icon(Icons.Filled.CheckCircle, "Selected", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))
+                    Icon(Icons.Filled.CheckCircle, tr("Selected"), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))
                 } else {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Options for ${tag.name}", tint = fg) }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr("Options for {0}", tag.name), tint = fg) }
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                    DropdownMenuItem(text = { Text(tr("Rename")) }, leadingIcon = { Icon(Icons.Filled.Edit, null) },
                         onClick = { menu = false; onRename() })
-                    DropdownMenuItem(text = { Text("Change colour") }, leadingIcon = { Icon(Icons.Filled.Palette, null) },
+                    DropdownMenuItem(text = { Text(tr("Change colour")) }, leadingIcon = { Icon(Icons.Filled.Palette, null) },
                         onClick = { menu = false; onColour() })
-                    DropdownMenuItem(text = { Text("Merge into…") }, leadingIcon = { Icon(Icons.Filled.CallMerge, null) },
+                    DropdownMenuItem(text = { Text(tr("Merge into…")) }, leadingIcon = { Icon(Icons.Filled.CallMerge, null) },
                         onClick = { menu = false; onMerge() })
                     DropdownMenuItem(
-                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                        text = { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) },
                         leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
                         onClick = { menu = false; onDelete() },
                     )
@@ -399,7 +401,7 @@ private fun TagCell(
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 12.dp),
                 )
                 Text(
-                    if (tag.count == 1) "1 item" else "${tag.count} items",
+                    if (tag.count == 1) tr("1 item") else "${tag.count} items",
                     color = fg, style = MaterialTheme.typography.labelMedium,
                 )
             }
@@ -443,7 +445,7 @@ fun ColourPicker(selected: Long, onPick: (Long) -> Unit) {
                     .clickable { onPick(col) },
                 contentAlignment = Alignment.Center,
             ) {
-                if (isSel) Icon(Icons.Filled.Check, "Selected", tint = Color.White, modifier = Modifier.size(18.dp))
+                if (isSel) Icon(Icons.Filled.Check, tr("Selected"), tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -458,25 +460,25 @@ private fun NewTagDialog(existing: List<String>, onDismiss: () -> Unit, onCreate
     val exists = clean.isNotEmpty() && existing.any { it.equals(clean, ignoreCase = true) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New tag") },
+        title = { Text(tr("New tag")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it },
-                    label = { Text("Tag name") }, singleLine = true, isError = exists,
-                    supportingText = { if (exists) Text("This tag already exists") },
+                    label = { Text(tr("Tag name")) }, singleLine = true, isError = exists,
+                    supportingText = { if (exists) Text(tr("This tag already exists")) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                Text("Colour", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Colour"), style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(8.dp))
                 ColourPicker(shownColour) { colour = it }
             }
         },
         confirmButton = {
-            TextButton(enabled = clean.isNotEmpty() && !exists, onClick = { onCreate(clean, shownColour) }) { Text("Create") }
+            TextButton(enabled = clean.isNotEmpty() && !exists, onClick = { onCreate(clean, shownColour) }) { Text(tr("Create")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -487,19 +489,19 @@ private fun RenameTagDialog(tag: TagInfo, existing: List<String>, onDismiss: () 
     val mergeWith = existing.firstOrNull { it.equals(clean, ignoreCase = true) && !it.equals(tag.name, ignoreCase = true) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rename tag") },
+        title = { Text(tr("Rename tag")) },
         text = {
             Column {
                 OutlinedTextField(
                     value = name, onValueChange = { name = it },
-                    label = { Text("Tag name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("Tag name")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     when {
-                        mergeWith != null -> "\"$mergeWith\" already exists. Saving merges both tags into one."
-                        tag.count == 1 -> "Updates 1 item."
-                        else -> "Updates ${tag.count} items."
+                        mergeWith != null -> tr("\"{0}\" already exists. Saving merges both tags into one.", mergeWith)
+                        tag.count == 1 -> tr("Updates 1 item.")
+                        else -> tr("Updates {0} items.", tag.count)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (mergeWith != null) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -508,10 +510,10 @@ private fun RenameTagDialog(tag: TagInfo, existing: List<String>, onDismiss: () 
         },
         confirmButton = {
             TextButton(enabled = clean.isNotEmpty() && clean != tag.name, onClick = { onSave(clean) }) {
-                Text(if (mergeWith != null) "Merge" else "Save")
+                Text(if (mergeWith != null) tr("Merge") else tr("Save"))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -528,12 +530,12 @@ private fun MergeTagsDialog(sources: List<String>, allTags: List<TagInfo>, onDis
     val target = Item.cleanTag(custom).ifEmpty { picked ?: "" }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (sources.size > 1) "Merge ${sources.size} tags" else "Merge #${sources[0]} into…") },
+        title = { Text(if (sources.size > 1) tr("Merge {0} tags", sources.size) else tr("Merge #{0} into…", sources[0])) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    if (sources.size > 1) "Keep one name. Every item with any of these tags gets it."
-                    else "Items tagged #${sources[0]} get the tag you pick, and #${sources[0]} is removed.",
+                    if (sources.size > 1) tr("Keep one name. Every item with any of these tags gets it.")
+                    else tr("Items tagged #{0} get the tag you pick, and #{1} is removed.", sources[0], sources[0]),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -554,13 +556,13 @@ private fun MergeTagsDialog(sources: List<String>, allTags: List<TagInfo>, onDis
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = custom, onValueChange = { custom = it },
-                    label = { Text("Or a new name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("Or a new name")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
-            TextButton(enabled = target.isNotEmpty(), onClick = { onMerge(target) }) { Text("Merge") }
+            TextButton(enabled = target.isNotEmpty(), onClick = { onMerge(target) }) { Text(tr("Merge")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

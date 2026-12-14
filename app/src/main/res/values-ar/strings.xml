@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_label">حفظ في Relluma</string>
+    <string name="capture_label">التقاط الروابط في Relluma</string>
+    <string name="widget_description">الصق رابطًا، وابحث، وشاهد أحدث محفوظاتك واختيار اليوم.</string>
+</resources>

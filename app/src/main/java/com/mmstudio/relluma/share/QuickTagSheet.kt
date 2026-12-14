@@ -2,6 +2,8 @@
 
 package com.mmstudio.relluma.share
 
+import com.mmstudio.relluma.i18n.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -133,7 +135,7 @@ fun QuickTagSheet(
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Saved to Relluma", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Saved to Relluma"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(
                             if (items.size == 1) first.displayTitle else "${items.size} items",
                             style = MaterialTheme.typography.bodySmall,
@@ -146,7 +148,7 @@ fun QuickTagSheet(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                Text("Add tags", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Add tags"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val shown = tags.take(12).map { it.first } + extra
@@ -169,7 +171,7 @@ fun QuickTagSheet(
                         FilterChip(
                             selected = false,
                             onClick = { touched = true; adding = true },
-                            label = { Text("New") },
+                            label = { Text(tr("New")) },
                             leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(16.dp)) },
                         )
                     }
@@ -178,12 +180,12 @@ fun QuickTagSheet(
                     OutlinedTextField(
                         value = newTag,
                         onValueChange = { touched = true; newTag = it },
-                        label = { Text("New tag") },
+                        label = { Text(tr("New tag")) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { addNewTag() }),
                         trailingIcon = {
-                            androidx.compose.material3.TextButton(onClick = { addNewTag() }) { Text("Add") }
+                            androidx.compose.material3.TextButton(onClick = { addNewTag() }) { Text(tr("Add")) }
                         },
                         modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) touched = true },
                     )
@@ -193,7 +195,7 @@ fun QuickTagSheet(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { touched = true; note = it },
-                    placeholder = { Text("Add a note (optional)") },
+                    placeholder = { Text(tr("Add a note (optional)")) },
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) touched = true },
                 )
@@ -201,7 +203,7 @@ fun QuickTagSheet(
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (touched) "" else "Closes in ${secondsLeft}s",
+                        if (touched) "" else tr("Closes in {0}s", secondsLeft),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -209,11 +211,11 @@ fun QuickTagSheet(
                     FilterChip(
                         selected = watchLater,
                         onClick = { touched = true; watchLater = !watchLater },
-                        label = { Text("Watch later") },
+                        label = { Text(tr("Watch later")) },
                         leadingIcon = { Icon(Icons.Filled.WatchLater, null, Modifier.size(16.dp)) },
                     )
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { finish() }) { Text("Done") }
+                    Button(onClick = { finish() }) { Text(tr("Done")) }
                 }
             }
         }

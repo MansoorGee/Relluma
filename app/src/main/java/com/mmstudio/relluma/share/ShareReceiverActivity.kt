@@ -59,15 +59,15 @@ class ShareReceiverActivity : ComponentActivity() {
 
         // A Relluma backup shared here gets restored.
         if (streams.size == 1 && BackupManager.isBackup(this, streams[0])) {
-            setContent { RellumaTheme(app.prefs.theme, app.prefs.themeMode) { ImportOverlay("Restoring your backup…") } }
+            setContent { RellumaTheme(app.prefs.theme, app.prefs.themeMode) { ImportOverlay(tr("Restoring your backup…")) } }
             lifecycleScope.launch {
                 val msg = try {
                     val r = withContext(Dispatchers.IO) { BackupManager.restore(app, app.db, app.prefs, streams[0]) }
                     app.repo.reload()
                     app.previews.start()
-                    r.summary() + ". Reopen Relluma to see your theme."
+                    r.summary() + tr(". Reopen Relluma to see your theme.")
                 } catch (e: Exception) {
-                    e.message ?: "Restore failed"
+                    e.message ?: tr("Restore failed")
                 }
                 Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show()
                 finish()
@@ -83,7 +83,7 @@ class ShareReceiverActivity : ComponentActivity() {
             )
 
         if (isExport) {
-            setContent { RellumaTheme(app.prefs.theme, app.prefs.themeMode) { ImportOverlay("Importing your WhatsApp chat…") } }
+            setContent { RellumaTheme(app.prefs.theme, app.prefs.themeMode) { ImportOverlay(tr("Importing your WhatsApp chat…")) } }
             lifecycleScope.launch {
                 val msg = try {
                     val r = withContext(Dispatchers.IO) { ImportManager(app, app.db).import(streams) }
@@ -91,7 +91,7 @@ class ShareReceiverActivity : ComponentActivity() {
                     app.previews.start()
                     r.summary()
                 } catch (e: Exception) {
-                    e.message ?: "Import failed"
+                    e.message ?: tr("Import failed")
                 }
                 Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show()
                 finish()
@@ -100,7 +100,7 @@ class ShareReceiverActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val ids = withContext(Dispatchers.IO) { saveShared(app, text, subject, streams) }
                 if (ids.isEmpty()) {
-                    Toast.makeText(applicationContext, "Nothing to save", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(applicationContext, tr("Nothing to save"), Toast.LENGTH_SHORT).show()
                     finish()
                     return@launch
                 }
@@ -128,7 +128,7 @@ class ShareReceiverActivity : ComponentActivity() {
     /** Adds what was picked in the popup to the just-saved items, then closes. */
     private fun applyQuickTags(app: RellumaApp, ids: List<Long>, r: QuickTagResult) {
         if (r.tags.isEmpty() && r.note == null && !r.watchLater) {
-            Toast.makeText(applicationContext, "Saved to Relluma", Toast.LENGTH_SHORT).show()
+            Toast.makeText(applicationContext, tr("Saved to Relluma"), Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -148,7 +148,7 @@ class ShareReceiverActivity : ComponentActivity() {
             }
             app.repo.updateAll(updated)
         }
-        Toast.makeText(applicationContext, "Saved to Relluma", Toast.LENGTH_SHORT).show()
+        Toast.makeText(applicationContext, tr("Saved to Relluma"), Toast.LENGTH_SHORT).show()
         finish()
     }
 

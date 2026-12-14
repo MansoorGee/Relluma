@@ -126,7 +126,7 @@ class RellumaWidget : GlanceAppWidget() {
         ) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Relluma",
+                    tr("Relluma"),
                     style = TextStyle(color = white, fontSize = 15.sp, fontWeight = FontWeight.Bold),
                     modifier = GlanceModifier.defaultWeight().clickable(actionStartActivity(openApp)),
                 )
@@ -135,12 +135,12 @@ class RellumaWidget : GlanceAppWidget() {
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                         .clickable(actionStartActivity(paste))
                 ) {
-                    Text("Paste link", style = TextStyle(color = white, fontSize = 12.sp))
+                    Text(tr("Paste link"), style = TextStyle(color = white, fontSize = 12.sp))
                 }
                 Spacer(GlanceModifier.width(10.dp))
                 Image(
                     provider = ImageProvider(R.drawable.ic_widget_search),
-                    contentDescription = "Search",
+                    contentDescription = tr("Search"),
                     modifier = GlanceModifier.size(22.dp).clickable(actionStartActivity(search)),
                 )
             }
@@ -148,13 +148,13 @@ class RellumaWidget : GlanceAppWidget() {
 
             if (d.rediscover == null) {
                 Text(
-                    "Share links to Relluma and they'll show up here.",
+                    tr("Share links to Relluma and they'll show up here."),
                     style = TextStyle(color = white, fontSize = 13.sp),
                 )
                 return@Column
             }
 
-            EntryRow(d.rediscover, label = "Rediscover")
+            EntryRow(d.rediscover, label = tr("Rediscover"))
             Spacer(GlanceModifier.height(8.dp))
             val rows = d.recent.chunked(2)
             rows.forEachIndexed { i, pair ->

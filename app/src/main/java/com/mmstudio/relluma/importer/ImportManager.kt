@@ -20,10 +20,10 @@ class ImportManager(private val ctx: Context, private val db: RellumaDb) {
 
     data class Result(val messages: Int, val added: Int, val duplicates: Int, val missingMedia: Int) {
         fun summary(): String = buildString {
-            append(if (added == 1) "Imported 1 new item" else "Imported $added new items")
-            append(" from $messages messages")
-            if (duplicates > 0) append(" · $duplicates already saved")
-            if (missingMedia > 0) append(" · $missingMedia media not in export")
+            append(if (added == 1) tr("Imported 1 new item") else tr("Imported {0} new items", added))
+            append(tr(" from {0} messages", messages))
+            if (duplicates > 0) append(tr(" · {0} already saved", duplicates))
+            if (missingMedia > 0) append(tr(" · {0} media not in export", missingMedia))
         }
     }
 
@@ -47,10 +47,10 @@ class ImportManager(private val ctx: Context, private val db: RellumaDb) {
                 ?: srcs.singleOrNull()?.takeIf { !it.isZip }
             chat = txt?.let { s -> cr.openInputStream(s.uri)?.use { String(it.readBytes(), Charsets.UTF_8) } }
         }
-        if (chat == null) throw IllegalArgumentException("No WhatsApp chat text found. Pick the .txt or .zip from Export chat.")
+        if (chat == null) throw IllegalArgumentException(tr("No WhatsApp chat text found. Pick the .txt or .zip from Export chat."))
 
         val messages = WhatsAppParser.parse(chat.removePrefix("﻿"))
-        if (messages.isEmpty()) throw IllegalArgumentException("This file doesn't look like a WhatsApp chat export.")
+        if (messages.isEmpty()) throw IllegalArgumentException(tr("This file doesn't look like a WhatsApp chat export."))
 
         // 2. Copy only the media files the chat actually refers to.
         val wanted = messages.flatMap { MessageConverter.attachmentNames(it.text) }.toSet()

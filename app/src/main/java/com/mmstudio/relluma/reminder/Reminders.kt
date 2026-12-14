@@ -60,10 +60,10 @@ object Reminders {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val body = item.summary ?: "${item.source.label} · saved ${Fmt.full(item.savedAt)}"
+        val body = item.summary ?: tr("{0} · saved {1}", item.source.label, Fmt.full(item.savedAt))
         val n = NotificationCompat.Builder(ctx, RellumaApp.CHANNEL_REMINDERS)
             .setSmallIcon(R.drawable.ic_stat_relluma)
-            .setContentTitle("Revisit: ${item.displayTitle}")
+            .setContentTitle(tr("Revisit: {0}", item.displayTitle))
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open)
