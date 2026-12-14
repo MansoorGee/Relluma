@@ -33,6 +33,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.filled.LabelOff
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -155,6 +157,7 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                         }
                     },
                     actions = {
+                        IconButton(onClick = vm::openTags) { Icon(Icons.AutoMirrored.Filled.Label, "Tags") }
                         ViewModeButton(viewMode, vm::setViewMode)
                         SortButton(sort, vm::setSort)
                         IconButton(onClick = vm::openSettings) { Icon(Icons.Filled.Settings, "Settings") }
@@ -449,22 +452,47 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
         }
 
         // Tag
-        DropChip(filters.tag?.let { "#$it" } ?: "Tag", filters.tag != null) { close ->
-            DropdownMenuItem(text = { Text("Any tag") }, onClick = { vm.setTag(null); close() })
-            if (ui.tags.isEmpty()) {
+        val tagLabel = when {
+            filters.untagged -> "Untagged"
+            filters.tag != null -> "#${filters.tag}"
+            else -> "Tag"
+        }
+        DropChip(tagLabel, filters.tag != null || filters.untagged) { close ->
+            DropdownMenuItem(
+                text = { Text("Any tag") },
+                trailingIcon = { if (filters.tag == null && !filters.untagged) Icon(Icons.Filled.Check, null) },
+                onClick = { vm.setTag(null); close() },
+            )
+            DropdownMenuItem(
+                text = { Text("Untagged  (${ui.untaggedCount})") },
+                leadingIcon = { Icon(Icons.Filled.LabelOff, null) },
+                trailingIcon = { if (filters.untagged) Icon(Icons.Filled.Check, null) },
+                onClick = { vm.setUntagged(); close() },
+            )
+            HorizontalDivider()
+            if (ui.tagInfos.isEmpty()) {
                 Text(
                     "No tags yet. Long-press items to tag them.",
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
-            ui.tags.forEach { (t, n) ->
+            ui.tagInfos.forEach { t ->
                 DropdownMenuItem(
-                    text = { Text("#$t  ($n)") },
-                    trailingIcon = { if (t == filters.tag) Icon(Icons.Filled.Check, null) },
-                    onClick = { vm.setTag(t); close() },
+                    text = { Text("#${t.name}  (${t.count})") },
+                    leadingIcon = {
+                        Box(Modifier.size(10.dp).background(Color(t.color), RoundedCornerShape(50)))
+                    },
+                    trailingIcon = { if (t.name.equals(filters.tag, ignoreCase = true)) Icon(Icons.Filled.Check, null) },
+                    onClick = { vm.setTag(t.name); close() },
                 )
             }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text("Manage tags…") },
+                leadingIcon = { Icon(Icons.Filled.Tune, null) },
+                onClick = { close(); vm.openTags() },
+            )
         }
 
         // Status

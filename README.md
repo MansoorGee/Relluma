@@ -49,6 +49,8 @@ For the Play Store, use **Build → Generate Signed App Bundle / APK** and choos
 - Long-press for multi-select: bulk tag, set status, share or delete
 - Share any item, or several at once, through the Android share sheet. Images are sent as files.
 - Delete one item, a selection, or everything (Settings)
+- **Tags screen** (tag icon on Home, "Manage tags…" in the Tag filter, or Settings): every tag with its item count as a 2-column grid or a list, sorted by most used or A–Z, with search. Create tags (with a colour) before using them, rename, change colour, merge several into one, or delete (items are kept). Tags keep their colour on item pills and in the Tag filter
+- **Untagged** filter in the Home Tag menu and on the Tags screen, to find items that still need a tag
 - **Backup & Restore** (Settings): one .zip with all items, tags, notes, reminders, thumbnails, photos and settings. Restore merges and skips duplicates; works across phones and App IDs
 
 Everything stays on the phone in a private database. Nothing is uploaded anywhere.
@@ -64,5 +66,5 @@ app/src/main/java/com/mmstudio/relluma/
   capture/    WhatsApp notification listener
   reminder/   Alarm scheduling and reminder notifications
   backup/     Backup & Restore (.zip with JSON + files)
-  ui/         Compose screens: Home, Detail, Settings
+  ui/         Compose screens: Home, Detail, Settings, Tags
 ```

@@ -17,6 +17,7 @@ import com.mmstudio.relluma.data.Repository
 import com.mmstudio.relluma.data.SortMode
 import com.mmstudio.relluma.data.Source
 import com.mmstudio.relluma.data.Status
+import com.mmstudio.relluma.data.TagRow
 import com.mmstudio.relluma.data.ViewMode
 import com.mmstudio.relluma.importer.ImportManager
 import com.mmstudio.relluma.importer.MessageConverter
@@ -54,11 +55,16 @@ data class Filters(
     val status: Status? = null,
     val dateRange: DateRange? = null,
     val duplicatesOnly: Boolean = false,
+    /** Only items with no tags. */
+    val untagged: Boolean = false,
 ) {
     val active: Boolean
         get() = query.isNotBlank() || sources.isNotEmpty() || tag != null || status != null ||
-            dateRange != null || duplicatesOnly
+            dateRange != null || duplicatesOnly || untagged
 }
+
+/** A tag with its colour and how many items use it. */
+data class TagInfo(val name: String, val color: Long, val count: Int)
 
 sealed interface GridRow {
     data class Header(val key: String, val title: String) : GridRow
@@ -74,12 +80,18 @@ data class UiState(
     val dupCounts: Map<String, Int> = emptyMap(),
     val failedPreviews: Int = 0,
     val loaded: Boolean = false,
+    /** Every tag (including ones no item uses yet), alphabetical. */
+    val tagInfos: List<TagInfo> = emptyList(),
+    val untaggedCount: Int = 0,
+    /** Tag colour by lower-case name. */
+    val tagColors: Map<String, Long> = emptyMap(),
 )
 
 sealed interface Screen {
     data object Home : Screen
     data class Detail(val id: Long) : Screen
     data object Settings : Screen
+    data object Tags : Screen
 }
 
 val Item.primaryTag: String? get() = tags.minByOrNull { it.lowercase() }
@@ -105,7 +117,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     val ui: StateFlow<UiState> =
-        combine(repo.items, filters, sort, repo.loaded) { items, f, s, loaded -> buildState(items, f, s, loaded) }
+        combine(repo.items, filters, sort, repo.loaded, repo.tags) { items, f, s, loaded, tagRows ->
+            buildState(items, f, s, loaded, tagRows)
+        }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Eagerly, UiState())
 
@@ -120,6 +134,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ---------- navigation ----------
     fun openDetail(id: Long) { screen = Screen.Detail(id) }
     fun openSettings() { screen = Screen.Settings }
+    fun openTags() { screen = Screen.Tags }
     fun back() { screen = Screen.Home }
 
     fun toast(msg: String) { messages.tryEmit(msg) }
@@ -130,10 +145,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         it.copy(sources = if (s in it.sources) it.sources - s else it.sources + s)
     }
     fun clearSources() = filters.update { it.copy(sources = emptySet()) }
-    fun setTag(t: String?) = filters.update { it.copy(tag = t) }
+    fun setTag(t: String?) = filters.update { it.copy(tag = t, untagged = false) }
+    fun setUntagged() = filters.update { it.copy(tag = null, untagged = true) }
     fun setStatus(s: Status?) = filters.update { it.copy(status = s) }
     fun toggleDuplicates() = filters.update { it.copy(duplicatesOnly = !it.duplicatesOnly) }
     fun clearFilters() = filters.update { Filters() }
+
+    fun showUntagged() {
+        filters.value = Filters(untagged = true)
+        screen = Screen.Home
+    }
 
     fun showTag(tag: String) {
         filters.value = Filters(tag = tag)
@@ -330,6 +351,54 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         toast("Refreshing preview…")
     }
 
+    // ---------- tag management ----------
+    val tagsGrid = MutableStateFlow(prefs.tagsGrid)
+    val tagsByCount = MutableStateFlow(prefs.tagsByCount)
+
+    fun setTagsGrid(grid: Boolean) {
+        tagsGrid.value = grid
+        prefs.tagsGrid = grid
+    }
+
+    fun setTagsByCount(byCount: Boolean) {
+        tagsByCount.value = byCount
+        prefs.tagsByCount = byCount
+    }
+
+    private fun tagExists(name: String, except: String? = null) =
+        repo.tags.value.any { it.name.equals(name, ignoreCase = true) && !it.name.equals(except, ignoreCase = true) }
+
+    fun createTag(raw: String, color: Long) = viewModelScope.launch {
+        val name = Item.cleanTag(raw)
+        if (name.isEmpty()) return@launch
+        if (repo.addTag(name, color)) toast("Tag \"$name\" created") else toast("\"$name\" already exists")
+    }
+
+    fun renameTag(old: String, raw: String) = viewModelScope.launch {
+        val name = Item.cleanTag(raw)
+        if (name.isEmpty() || name == old) return@launch
+        val merging = tagExists(name, except = old)
+        val n = repo.mergeTags(listOf(old), name)
+        if (filters.value.tag.equals(old, ignoreCase = true)) setTag(name)
+        toast(if (merging) "Merged into \"$name\" · $n items" else "Renamed · $n items updated")
+    }
+
+    fun mergeTags(sources: List<String>, rawTarget: String) = viewModelScope.launch {
+        val target = Item.cleanTag(rawTarget)
+        if (target.isEmpty() || sources.isEmpty()) return@launch
+        val n = repo.mergeTags(sources, target)
+        if (sources.any { it.equals(filters.value.tag, ignoreCase = true) }) setTag(target)
+        toast("Merged ${sources.size} tags into \"$target\" · $n items")
+    }
+
+    fun deleteTags(names: Collection<String>) = viewModelScope.launch {
+        val n = repo.deleteTags(names)
+        if (names.any { it.equals(filters.value.tag, ignoreCase = true) }) setTag(null)
+        toast(if (names.size == 1) "Tag deleted · removed from $n items" else "${names.size} tags deleted · $n items updated")
+    }
+
+    fun setTagColor(name: String, color: Long) = viewModelScope.launch { repo.setTagColor(name, color) }
+
     fun retryFailedPreviews() = viewModelScope.launch {
         val n = withContext(Dispatchers.IO) { relluma.db.resetFailedPreviews() }
         toast("Retrying $n previews")
@@ -343,10 +412,19 @@ private fun haystack(i: Item): String =
     listOfNotNull(i.title, i.description, i.note, i.rawText, i.url, i.source.label, i.tags.joinToString(" "))
         .joinToString(" ").lowercase()
 
-private fun buildState(items: List<Item>, f: Filters, s: SortMode, loaded: Boolean): UiState {
+private fun buildState(
+    items: List<Item>,
+    f: Filters,
+    s: SortMode,
+    loaded: Boolean,
+    tagRows: List<TagRow>,
+): UiState {
     val dup = items.mapNotNull { it.normUrl }.groupingBy { it }.eachCount().filterValues { it > 1 }
-    val tagCounts = items.flatMap { it.tags }.groupingBy { it }.eachCount().toList()
-        .sortedBy { it.first.lowercase() }
+    val countByTag = items.flatMap { it.tags.map { t -> t.lowercase() } }.groupingBy { it }.eachCount()
+    val tagInfos = tagRows
+        .map { TagInfo(it.name, it.color, countByTag[it.name.lowercase()] ?: 0) }
+        .sortedBy { it.name.lowercase() }
+    val tagCounts = tagInfos.map { it.name to it.count }
     val sourceCounts = items.groupingBy { it.source }.eachCount()
     val terms = f.query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
     val tag = f.tag
@@ -355,7 +433,8 @@ private fun buildState(items: List<Item>, f: Filters, s: SortMode, loaded: Boole
 
     val filtered = items.filter { item ->
         (f.sources.isEmpty() || item.source in f.sources) &&
-            (tag == null || tag in item.tags) &&
+            (tag == null || item.tags.any { it.equals(tag, ignoreCase = true) }) &&
+            (!f.untagged || item.tags.isEmpty()) &&
             (status == null || item.status == status) &&
             (range == null || item.savedAt in range.from..range.to) &&
             (!f.duplicatesOnly || (item.normUrl != null && dup.containsKey(item.normUrl))) &&
@@ -398,6 +477,9 @@ private fun buildState(items: List<Item>, f: Filters, s: SortMode, loaded: Boole
         dupCounts = dup,
         failedPreviews = items.count { it.previewState == Item.PREVIEW_FAILED },
         loaded = loaded,
+        tagInfos = tagInfos,
+        untaggedCount = items.count { it.tags.isEmpty() },
+        tagColors = tagRows.associate { it.name.lowercase() to it.color },
     )
 }
 

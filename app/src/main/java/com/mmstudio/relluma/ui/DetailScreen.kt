@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -231,7 +232,17 @@ fun DetailScreen(vm: MainViewModel, id: Long, snackbar: SnackbarHostState) {
 
             SectionTitle("Tags")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                item.tags.forEach { t -> AssistChip(onClick = { vm.showTag(t) }, label = { Text("#$t") }) }
+                item.tags.forEach { t ->
+                    AssistChip(
+                        onClick = { vm.showTag(t) },
+                        label = { Text("#$t") },
+                        leadingIcon = {
+                            androidx.compose.foundation.layout.Box(
+                                Modifier.size(10.dp).background(tagColor(t), RoundedCornerShape(50))
+                            )
+                        },
+                    )
+                }
                 AssistChip(
                     onClick = { editing = true },
                     label = { Text(if (item.tags.isEmpty()) "Add tags" else "Edit") },

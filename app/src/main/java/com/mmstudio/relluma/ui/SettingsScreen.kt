@@ -38,6 +38,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -127,6 +128,15 @@ fun SettingsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
                 ThemeMode.entries.forEach { m ->
                     FilterChip(selected = m == themeMode, onClick = { vm.setThemeMode(m) }, label = { Text(m.label) })
                 }
+            }
+
+            SectionTitle("Tags")
+            Body("Rename, recolour, merge or delete your tags, and create new ones.")
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { vm.openTags() }) {
+                Icon(Icons.AutoMirrored.Filled.Label, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Manage tags")
             }
 
             SectionTitle("Import from WhatsApp")

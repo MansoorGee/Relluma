@@ -8,6 +8,8 @@ import com.mmstudio.relluma.data.Prefs
 import com.mmstudio.relluma.data.SortMode
 import com.mmstudio.relluma.data.Source
 import com.mmstudio.relluma.data.Status
+import com.mmstudio.relluma.data.TagColors
+import com.mmstudio.relluma.data.TagRow
 import com.mmstudio.relluma.data.ThemeMode
 import com.mmstudio.relluma.data.RellumaDb
 import com.mmstudio.relluma.data.ViewMode
@@ -102,6 +104,9 @@ object BackupManager {
             .put("format", FORMAT)
             .put("createdAt", System.currentTimeMillis())
             .put("settings", settings)
+            .put("tags", JSONArray().apply {
+                db.allTags().forEach { t -> put(JSONObject().put("name", t.name).put("color", t.color)) }
+            })
             .put("items", arr)
 
         val os = ctx.contentResolver.openOutputStream(out) ?: throw IOException("Can't write the backup file")
@@ -216,6 +221,15 @@ object BackupManager {
                 previewState = if (lostThumb && item.url != null) Item.PREVIEW_PENDING else item.previewState,
                 reminderAt = item.reminderAt?.takeIf { it > now },
             )
+        }
+        // Tags (with colours) first, so restored items keep their tag colours.
+        root.optJSONArray("tags")?.let { ta ->
+            val rows = (0 until ta.length()).mapNotNull { k ->
+                val t = ta.optJSONObject(k) ?: return@mapNotNull null
+                val name = t.optString("name").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                TagRow(name, t.optLong("color", TagColors.auto(name)))
+            }
+            db.addTagsIfMissing(rows)
         }
         val added = db.insertAll(toInsert)
 

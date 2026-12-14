@@ -51,6 +51,14 @@ class Prefs(context: Context) {
         get() = runCatching { ThemeMode.valueOf(sp.getString("theme_mode", null)!!) }.getOrDefault(ThemeMode.SYSTEM)
         set(v) = sp.edit().putString("theme_mode", v.name).apply()
 
+    var tagsGrid: Boolean
+        get() = sp.getBoolean("tags_grid", true)
+        set(v) = sp.edit().putBoolean("tags_grid", v).apply()
+
+    var tagsByCount: Boolean
+        get() = sp.getBoolean("tags_by_count", true)
+        set(v) = sp.edit().putBoolean("tags_by_count", v).apply()
+
     var captureEnabled: Boolean
         get() = sp.getBoolean("capture_enabled", true)
         set(v) = sp.edit().putBoolean("capture_enabled", v).apply()

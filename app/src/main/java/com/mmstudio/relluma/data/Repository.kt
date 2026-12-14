@@ -17,11 +17,16 @@ class Repository(private val context: Context, val db: RellumaDb) {
     private val _items = MutableStateFlow<List<Item>>(emptyList())
     val items: StateFlow<List<Item>> = _items.asStateFlow()
 
+    private val _tags = MutableStateFlow<List<TagRow>>(emptyList())
+    val tags: StateFlow<List<TagRow>> = _tags.asStateFlow()
+
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
     suspend fun reload() = withContext(Dispatchers.IO) {
+        db.syncTags()
         _items.value = db.all()
+        _tags.value = db.allTags()
         _loaded.value = true
     }
 
@@ -53,6 +58,30 @@ class Repository(private val context: Context, val db: RellumaDb) {
         doomed.mapNotNull { it.localPath }.filter { it !in stillUsed }.forEach { File(it).delete() }
         doomed.forEach { ThumbCache.delete(it.thumbnail) }
         reload()
+    }
+
+    // ---------- tags ----------
+    suspend fun addTag(name: String, color: Long): Boolean = withContext(Dispatchers.IO) {
+        val ok = db.addTag(name, color)
+        reload()
+        ok
+    }
+
+    suspend fun setTagColor(name: String, color: Long) = withContext(Dispatchers.IO) {
+        db.setTagColor(name, color)
+        reload()
+    }
+
+    suspend fun mergeTags(sources: List<String>, target: String): Int = withContext(Dispatchers.IO) {
+        val n = db.mergeTags(sources, target)
+        reload()
+        n
+    }
+
+    suspend fun deleteTags(names: Collection<String>): Int = withContext(Dispatchers.IO) {
+        val n = db.deleteTags(names)
+        reload()
+        n
     }
 
     suspend fun deleteEverything() = withContext(Dispatchers.IO) {

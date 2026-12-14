@@ -6,7 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null, 3) {
+class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -35,6 +35,14 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
         )
         db.execSQL("CREATE INDEX idx_items_norm ON $T(norm_url)")
         db.execSQL("CREATE INDEX idx_items_saved ON $T(saved_at)")
+        createTagsTable(db)
+    }
+
+    /** Tags live in their own table so they can exist before any item uses them, and keep a colour. */
+    private fun createTagsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS $TAGS (name TEXT PRIMARY KEY COLLATE NOCASE, color INTEGER NOT NULL, created_at INTEGER NOT NULL)"
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -44,6 +52,7 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
             db.execSQL("UPDATE $T SET preview_state=${Item.PREVIEW_PENDING}, thumbnail=NULL WHERE url IS NOT NULL AND source IN ('INSTAGRAM','FACEBOOK','TIKTOK','X','LINKEDIN') AND (thumbnail IS NULL OR thumbnail NOT LIKE '/%')")
         }
         if (oldVersion < 3) upgradeTo3(db)
+        if (oldVersion < 4) createTagsTable(db) // filled from existing items by syncTags()
     }
 
     private fun upgradeTo3(db: SQLiteDatabase) {
@@ -105,6 +114,7 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
 
     fun deleteEverything() {
         writableDatabase.delete(T, null, null)
+        writableDatabase.delete(TAGS, null, null)
     }
 
     /**
@@ -141,6 +151,103 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
     fun resetFailedPreviews(): Int {
         val v = ContentValues().apply { put("preview_state", Item.PREVIEW_PENDING) }
         return writableDatabase.update(T, v, "preview_state=?", arrayOf(Item.PREVIEW_FAILED.toString()))
+    }
+
+    // ------------------------------------------------------------------ tags
+
+    fun allTags(): List<TagRow> =
+        readableDatabase.rawQuery("SELECT name, color FROM $TAGS", null).use { c ->
+            val out = ArrayList<TagRow>(c.count)
+            while (c.moveToNext()) out.add(TagRow(c.getString(0), c.getLong(1)))
+            out
+        }
+
+    private fun tagValues(name: String, color: Long) = ContentValues().apply {
+        put("name", name)
+        put("color", color)
+        put("created_at", System.currentTimeMillis())
+    }
+
+    /** Adds every tag used by an item that isn't in the tag list yet (auto colour). */
+    fun syncTags() {
+        val known = allTags().map { it.name.lowercase() }.toHashSet()
+        val missing = LinkedHashMap<String, String>()
+        all().forEach { i -> i.tags.forEach { t -> if (t.lowercase() !in known) missing.putIfAbsent(t.lowercase(), t) } }
+        if (missing.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            missing.values.forEach { t ->
+                db.insertWithOnConflict(TAGS, null, tagValues(t, TagColors.auto(t)), SQLiteDatabase.CONFLICT_IGNORE)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    /** False if a tag with that name (any letter case) already exists. */
+    fun addTag(name: String, color: Long): Boolean =
+        writableDatabase.insertWithOnConflict(TAGS, null, tagValues(name, color), SQLiteDatabase.CONFLICT_IGNORE) != -1L
+
+    /** Adds tags (from a backup) without touching existing ones. */
+    fun addTagsIfMissing(tags: List<TagRow>) {
+        tags.forEach { addTag(it.name, it.color) }
+    }
+
+    fun setTagColor(name: String, color: Long) {
+        writableDatabase.update(TAGS, ContentValues().apply { put("color", color) }, "name=?", arrayOf(name))
+    }
+
+    /**
+     * Replaces every tag in [sources] with [target] on all items, then keeps only
+     * [target] in the tag list. Used for rename (one source) and merge (several).
+     * Returns the number of items changed.
+     */
+    fun mergeTags(sources: List<String>, target: String): Int {
+        val src = sources.map { it.lowercase() }.toSet()
+        val known = allTags().associateBy { it.name.lowercase() }
+        val color = known[target.lowercase()]?.color
+            ?: sources.firstNotNullOfOrNull { known[it.lowercase()]?.color }
+            ?: TagColors.auto(target)
+        val db = writableDatabase
+        var changed = 0
+        db.beginTransaction()
+        try {
+            for (i in all()) {
+                if (i.tags.none { it.lowercase() in src }) continue
+                val kept = i.tags.filterNot { it.lowercase() in src || it.equals(target, ignoreCase = true) }
+                db.update(T, i.copy(tags = kept + target).toValues(), "id=?", arrayOf(i.id.toString()))
+                changed++
+            }
+            src.forEach { db.delete(TAGS, "name=?", arrayOf(it)) }
+            db.delete(TAGS, "name=?", arrayOf(target))
+            db.insert(TAGS, null, tagValues(target, color))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return changed
+    }
+
+    /** Removes the tags from every item and from the tag list. Items are kept. */
+    fun deleteTags(names: Collection<String>): Int {
+        val del = names.map { it.lowercase() }.toSet()
+        val db = writableDatabase
+        var changed = 0
+        db.beginTransaction()
+        try {
+            for (i in all()) {
+                if (i.tags.none { it.lowercase() in del }) continue
+                db.update(T, i.copy(tags = i.tags.filterNot { it.lowercase() in del }).toValues(), "id=?", arrayOf(i.id.toString()))
+                changed++
+            }
+            del.forEach { db.delete(TAGS, "name=?", arrayOf(it)) }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return changed
     }
 
     private fun Item.toValues() = ContentValues().apply {
@@ -196,5 +303,6 @@ class RellumaDb(context: Context) : SQLiteOpenHelper(context, "relluma.db", null
 
     private companion object {
         const val T = "items"
+        const val TAGS = "tags"
     }
 }

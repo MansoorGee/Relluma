@@ -9,6 +9,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -51,9 +52,13 @@ fun RellumaRoot(vm: MainViewModel) {
     LaunchedEffect(Unit) {
         vm.messages.collect { snackbar.showSnackbar(it) }
     }
-    when (val s = vm.screen) {
-        Screen.Home -> HomeScreen(vm, gridState, snackbar)
-        is Screen.Detail -> DetailScreen(vm, s.id, snackbar)
-        Screen.Settings -> SettingsScreen(vm, snackbar)
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalTagColors provides ui.tagColors) {
+        when (val s = vm.screen) {
+            Screen.Home -> HomeScreen(vm, gridState, snackbar)
+            is Screen.Detail -> DetailScreen(vm, s.id, snackbar)
+            Screen.Settings -> SettingsScreen(vm, snackbar)
+            Screen.Tags -> TagsScreen(vm, snackbar)
+        }
     }
 }

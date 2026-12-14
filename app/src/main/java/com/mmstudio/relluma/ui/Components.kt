@@ -181,6 +181,13 @@ fun Pill(text: String, color: Color, icon: ImageVector? = null) {
     }
 }
 
+/** Tag colours (ARGB) by lower-case tag name, provided once at the top of the app. */
+val LocalTagColors = androidx.compose.runtime.staticCompositionLocalOf<Map<String, Long>> { emptyMap() }
+
+@Composable
+fun tagColor(name: String): Color =
+    LocalTagColors.current[name.lowercase()]?.let { Color(it) } ?: MaterialTheme.colorScheme.secondary
+
 @Composable
 fun ItemPills(item: Item, dupCount: Int, maxTags: Int = 3) {
     val hasAny = item.tags.isNotEmpty() || item.status != Status.NONE || dupCount > 1 || item.reminderAt != null
@@ -189,7 +196,7 @@ fun ItemPills(item: Item, dupCount: Int, maxTags: Int = 3) {
         item.status.icon()?.let { Pill(item.status.label, MaterialTheme.colorScheme.primary, it) }
         if (dupCount > 1) Pill("Saved ×$dupCount", MaterialTheme.colorScheme.tertiary, Icons.Filled.ContentCopy)
         if (item.reminderAt != null) Pill("Reminder", MaterialTheme.colorScheme.tertiary, Icons.Filled.NotificationsActive)
-        item.tags.take(maxTags).forEach { Pill("#$it", MaterialTheme.colorScheme.secondary) }
+        item.tags.take(maxTags).forEach { Pill("#$it", tagColor(it)) }
         if (item.tags.size > maxTags) Pill("+${item.tags.size - maxTags}", MaterialTheme.colorScheme.secondary)
     }
 }
