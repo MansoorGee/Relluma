@@ -180,11 +180,12 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                 TopAppBar(
                     title = {
                         Column {
-                            Text(tr("Relluma"), fontWeight = FontWeight.Bold)
+                            Text(tr("Relluma"), fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             Text(
                                 if (filters.active) tr("{0} of {1} items", ui.shown, ui.total) else "${ui.total} items",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
                             )
                         }
                     },
@@ -195,7 +196,6 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                         ViewModeButton(viewMode, vm::setViewMode)
                         SortButton(sort, vm::setSort)
                         BarButton(Icons.Filled.Settings, tr("Settings"), vm::openSettings)
-                        Spacer(Modifier.width(4.dp))
                     },
                 )
             }
@@ -419,12 +419,10 @@ private fun SelectionBar(
     )
 }
 
-/** A compact top-bar button, so six of them fit beside the title. */
+/** A top-bar button with Android's standard 48dp touch target and 24dp icon. */
 @Composable
 private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(38.dp)) {
-        Icon(icon, label, Modifier.size(22.dp))
-    }
+    IconButton(onClick = onClick) { Icon(icon, label) }
 }
 
 @Composable
