@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
@@ -156,6 +157,7 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
     }
     val selecting = selection.isNotEmpty()
     BackHandler(enabled = selecting) { vm.clearSelection() }
+    BackHandler(enabled = !selecting && vm.returnToDashboard) { vm.backToDashboard() }
 
     Scaffold(
         topBar = {
@@ -512,6 +514,17 @@ private fun FilterRow(ui: UiState, filters: Filters, vm: MainViewModel, onCustom
                 label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 leadingIcon = { Icon(Icons.Filled.CollectionsBookmark, null, Modifier.size(16.dp)) },
                 trailingIcon = { Icon(Icons.Filled.Close, tr("Leave collection"), Modifier.size(16.dp)) },
+            )
+        }
+
+        // Watched or done (opened from the Dashboard)
+        if (filters.finished) {
+            InputChip(
+                selected = true,
+                onClick = vm::clearFinished,
+                label = { Text(tr("Watched or done")) },
+                leadingIcon = { Icon(Icons.Filled.DoneAll, null, Modifier.size(16.dp)) },
+                trailingIcon = { Icon(Icons.Filled.Close, tr("Clear"), Modifier.size(16.dp)) },
             )
         }
 

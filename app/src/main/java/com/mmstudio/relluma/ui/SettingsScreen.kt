@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.UploadFile
@@ -141,6 +142,15 @@ fun SettingsScreen(vm: MainViewModel, snackbar: SnackbarHostState) {
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
         ) {
+            SectionTitle(tr("Dashboard"))
+            Body(tr("See how much you've saved, where it comes from, your top tags and your saving streak."))
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { vm.openDashboard() }) {
+                Icon(Icons.Filled.Insights, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Open dashboard"))
+            }
+
             SectionTitle(tr("Appearance"))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),

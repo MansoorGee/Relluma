@@ -67,10 +67,12 @@ data class Filters(
     val favorites: Boolean = false,
     /** Only items in this collection. */
     val collectionId: Long? = null,
+    /** Only items marked Watched or Done. */
+    val finished: Boolean = false,
 ) {
     val active: Boolean
         get() = query.isNotBlank() || sources.isNotEmpty() || tag != null || status != null ||
-            dateRange != null || duplicatesOnly || untagged || favorites || collectionId != null
+            dateRange != null || duplicatesOnly || untagged || favorites || collectionId != null || finished
 }
 
 /** A collection with its item count and up to four items for the cover. */
@@ -118,6 +120,7 @@ sealed interface Screen {
     data object Tags : Screen
     data object Collections : Screen
     data object Queue : Screen
+    data object Dashboard : Screen
 }
 
 val Item.primaryTag: String? get() = tags.minByOrNull { it.lowercase() }
@@ -167,6 +170,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openCollections() { screen = Screen.Collections }
     fun back() { screen = Screen.Home }
 
+    /** True when Home is showing items opened from the Dashboard, so Back returns there. */
+    var returnToDashboard: Boolean by mutableStateOf(false)
+        private set
+
+    fun openDashboard() {
+        returnToDashboard = false
+        screen = Screen.Dashboard
+    }
+
+    /** Opens Home showing only the items behind a Dashboard bar, month, tag or card. */
+    fun showFromDashboard(f: Filters) {
+        filters.value = f
+        clearSelection()
+        returnToDashboard = true
+        screen = Screen.Home
+    }
+
+    fun backToDashboard() {
+        filters.value = Filters()
+        clearSelection()
+        returnToDashboard = false
+        screen = Screen.Dashboard
+    }
+
     fun toast(msg: String) { messages.tryEmit(msg) }
 
     /** First-launch welcome; can be shown again from Settings. */
@@ -197,7 +224,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleFavorites() = filters.update { it.copy(favorites = !it.favorites) }
     fun setStatus(s: Status?) = filters.update { it.copy(status = s) }
     fun toggleDuplicates() = filters.update { it.copy(duplicatesOnly = !it.duplicatesOnly) }
-    fun clearFilters() = filters.update { Filters() }
+    fun clearFilters() {
+        filters.value = Filters()
+        returnToDashboard = false
+    }
+    fun clearFinished() = filters.update { it.copy(finished = false) }
 
     fun showUntagged() {
         filters.value = Filters(untagged = true)
@@ -561,6 +592,7 @@ private fun buildState(
             (!f.favorites || item.favorite) &&
             (inCollection == null || item.id in inCollection) &&
             (status == null || item.status == status) &&
+            (!f.finished || item.status == Status.WATCHED || item.status == Status.DONE) &&
             (range == null || item.savedAt in range.from..range.to) &&
             (!f.duplicatesOnly || (item.normUrl != null && dup.containsKey(item.normUrl))) &&
             (terms.isEmpty() || haystack(item).let { h -> terms.all { t -> h.contains(t) } })

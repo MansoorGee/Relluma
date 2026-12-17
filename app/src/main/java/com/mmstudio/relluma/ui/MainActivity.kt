@@ -100,6 +100,7 @@ fun RellumaRoot(vm: MainViewModel) {
             Screen.Tags -> TagsScreen(vm, snackbar)
             Screen.Collections -> CollectionsScreen(vm, snackbar)
             Screen.Queue -> QueueScreen(vm, snackbar)
+            Screen.Dashboard -> DashboardScreen(vm)
         }
     }
 }
