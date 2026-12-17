@@ -193,9 +193,8 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                         BarButton(Icons.Filled.Insights, tr("Dashboard"), vm::openDashboard)
                         BarButton(Icons.Filled.CollectionsBookmark, tr("Collections"), vm::openCollections)
                         BarButton(Icons.AutoMirrored.Filled.Label, tr("Tags"), vm::openTags)
-                        ViewModeButton(viewMode, vm::setViewMode)
-                        SortButton(sort, vm::setSort)
                         BarButton(Icons.Filled.Settings, tr("Settings"), vm::openSettings)
+                        ViewSortMenu(viewMode, vm::setViewMode, sort, vm::setSort)
                     },
                 )
             }
@@ -425,18 +424,35 @@ private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) { Icon(icon, label) }
 }
 
+/** The "⋮" menu: how items are shown (list or grid) and how they're sorted. */
 @Composable
-private fun ViewModeButton(mode: ViewMode, onPick: (ViewMode) -> Unit) {
+private fun ViewSortMenu(
+    mode: ViewMode,
+    onView: (ViewMode) -> Unit,
+    sort: SortMode,
+    onSort: (SortMode) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
-        BarButton(mode.icon(), tr("View: {0}", mode.label)) { open = true }
+        BarButton(Icons.Filled.MoreVert, tr("More options")) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MenuHeading(tr("View"))
             ViewMode.entries.forEach { m ->
                 DropdownMenuItem(
                     text = { Text(m.label) },
                     leadingIcon = { Icon(m.icon(), null) },
                     trailingIcon = { if (m == mode) Icon(Icons.Filled.Check, null) },
-                    onClick = { onPick(m); open = false },
+                    onClick = { onView(m); open = false },
+                )
+            }
+            HorizontalDivider()
+            MenuHeading(tr("Sort by"))
+            SortMode.entries.forEach { s ->
+                DropdownMenuItem(
+                    text = { Text(s.label) },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, null) },
+                    trailingIcon = { if (s == sort) Icon(Icons.Filled.Check, null) },
+                    onClick = { onSort(s); open = false },
                 )
             }
         }
@@ -444,26 +460,13 @@ private fun ViewModeButton(mode: ViewMode, onPick: (ViewMode) -> Unit) {
 }
 
 @Composable
-private fun SortButton(sort: SortMode, onPick: (SortMode) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        BarButton(Icons.AutoMirrored.Filled.Sort, tr("Sort: {0}", sort.label)) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            Text(
-                tr("Sort by"),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-            SortMode.entries.forEach { s ->
-                DropdownMenuItem(
-                    text = { Text(s.label) },
-                    trailingIcon = { if (s == sort) Icon(Icons.Filled.Check, null) },
-                    onClick = { onPick(s); open = false },
-                )
-            }
-        }
-    }
+private fun MenuHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+    )
 }
 
 // ---------------- search & filters ----------------
