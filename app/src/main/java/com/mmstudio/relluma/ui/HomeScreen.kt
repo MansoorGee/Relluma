@@ -98,6 +98,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.LaunchedEffect
@@ -187,11 +189,13 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                         }
                     },
                     actions = {
-                        IconButton(onClick = vm::openCollections) { Icon(Icons.Filled.CollectionsBookmark, tr("Collections")) }
-                        IconButton(onClick = vm::openTags) { Icon(Icons.AutoMirrored.Filled.Label, tr("Tags")) }
+                        BarButton(Icons.Filled.Insights, tr("Dashboard"), vm::openDashboard)
+                        BarButton(Icons.Filled.CollectionsBookmark, tr("Collections"), vm::openCollections)
+                        BarButton(Icons.AutoMirrored.Filled.Label, tr("Tags"), vm::openTags)
                         ViewModeButton(viewMode, vm::setViewMode)
                         SortButton(sort, vm::setSort)
-                        IconButton(onClick = vm::openSettings) { Icon(Icons.Filled.Settings, tr("Settings")) }
+                        BarButton(Icons.Filled.Settings, tr("Settings"), vm::openSettings)
+                        Spacer(Modifier.width(4.dp))
                     },
                 )
             }
@@ -415,11 +419,19 @@ private fun SelectionBar(
     )
 }
 
+/** A compact top-bar button, so six of them fit beside the title. */
+@Composable
+private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(38.dp)) {
+        Icon(icon, label, Modifier.size(22.dp))
+    }
+}
+
 @Composable
 private fun ViewModeButton(mode: ViewMode, onPick: (ViewMode) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(mode.icon(), tr("View: {0}", mode.label)) }
+        BarButton(mode.icon(), tr("View: {0}", mode.label)) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             ViewMode.entries.forEach { m ->
                 DropdownMenuItem(
@@ -437,7 +449,7 @@ private fun ViewModeButton(mode: ViewMode, onPick: (ViewMode) -> Unit) {
 private fun SortButton(sort: SortMode, onPick: (SortMode) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Filled.Sort, tr("Sort: {0}", sort.label)) }
+        BarButton(Icons.AutoMirrored.Filled.Sort, tr("Sort: {0}", sort.label)) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text(
                 tr("Sort by"),
