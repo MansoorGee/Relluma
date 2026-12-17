@@ -193,8 +193,7 @@ fun HomeScreen(vm: MainViewModel, gridState: LazyGridState, snackbar: SnackbarHo
                         BarButton(Icons.Filled.Insights, tr("Dashboard"), vm::openDashboard)
                         BarButton(Icons.Filled.CollectionsBookmark, tr("Collections"), vm::openCollections)
                         BarButton(Icons.AutoMirrored.Filled.Label, tr("Tags"), vm::openTags)
-                        BarButton(Icons.Filled.Settings, tr("Settings"), vm::openSettings)
-                        ViewSortMenu(viewMode, vm::setViewMode, sort, vm::setSort)
+                        ViewSortMenu(viewMode, vm::setViewMode, sort, vm::setSort, vm::openSettings)
                     },
                 )
             }
@@ -424,13 +423,14 @@ private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) { Icon(icon, label) }
 }
 
-/** The "⋮" menu: how items are shown (list or grid) and how they're sorted. */
+/** The "⋮" menu: how items are shown (list or grid), how they're sorted, and Settings. */
 @Composable
 private fun ViewSortMenu(
     mode: ViewMode,
     onView: (ViewMode) -> Unit,
     sort: SortMode,
     onSort: (SortMode) -> Unit,
+    onSettings: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -455,6 +455,12 @@ private fun ViewSortMenu(
                     onClick = { onSort(s); open = false },
                 )
             }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(tr("Settings")) },
+                leadingIcon = { Icon(Icons.Filled.Settings, null) },
+                onClick = { open = false; onSettings() },
+            )
         }
     }
 }
